@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.5)
+
+- Plombit: leveys enintään 220 (kahva myös cerclagessa), radiaalinen plombi (`o.radial`, `o.len`; työkalu "Radiaalinen" tai pikatyökalurivin kytkin `toggleRadial`). Radiaalisessa a1/a2 = keskikulma ± 0,5°.
+- Suonet pullistuvat harjanteen yli kaarena, voimakkuus `6 + 0,4 × leveys` (`buckleWarp`). Perifeeriset suonihaarat jatkuvat lähes oraan asti.
+- Yläosan ablaatio on oletuksena bulloottinen (`isSuperior`). Pussittuminen: kupumainen liukuväri (`dome_<id>`), varjo takarajan ulkopuolelle ja kaartuvat poimut kohti oraa (`rdCreases`).
+
 ## Toteutettu (v0.4)
 
 - Ablaatioita voi olla useita (`putRD`). Päällekkäiset alueet yhdistyvät piirroksessa: yhteinen täyttö ja ääriviiva, jonka sisäosat peitetään maskilla `rdOutMask`. Kokonaan jo merkityn alueen sisään ei lisätä uutta. Valittu ablaatio päivitetään kellotaululla, "+ Lisää uusi alue" lisää uuden.
