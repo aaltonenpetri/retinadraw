@@ -227,6 +227,7 @@
           <div><div style="font-size:11px;color:var(--secondary);margin-bottom:3px">Makula</div>
           <div class="seg full" id="macSeg"><button data-mac="on" class="on">kiinni</button><button data-mac="off">irti</button></div></div>
           <button class="pbtn" id="rdAdd" style="padding:6px 10px">Lisää</button>
+          <button class="ibtn blue" id="rdNew" style="display:none;justify-content:center;font-size:12px;min-height:24px;padding:2px 6px;margin-top:-4px">+ Lisää uusi alue</button>
         </div>
       </div>
       <button class="linkbtn" data-tool="rdfree" id="rdFreeBtn"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M4 17c2.5-7 5.5-9.5 8-6.5s5 1 8-4.5" stroke-dasharray="2.6 2.6"/></svg>Tai piirrä irtauman raja vapaasti</button>
@@ -334,20 +335,20 @@ const PALETTE = [
   ['brown','Ruskea','suonikalvo, nevus'],
 ];
 const NAMES = {
-  rd:'Ablaatio', hevosenkenka:'Hevosenkenkärepeämä', reika:'Pyöreä reikä', operkuloitu:'Operkuloitu reikä',
+  juoste:'Subretinaalijuoste', rd:'Ablaatio', hevosenkenka:'Hevosenkenkärepeämä', reika:'Pyöreä reikä', operkuloitu:'Operkuloitu reikä',
   makulareika:'Makulareikä', verenvuoto:'Verenvuoto', pigmentti:'Pigmentti', pvr:'PVR-tähtipoimu',
   lattice:'Lattice', skiisi:'Retinoskiisi', jattirepeama:'Jättirepeämä', dialyysi:'Dialyysi',
   demarkaatio:'Demarkaatioviiva', cerclage:'Cerclage', segmentti:'Segmenttiplombi', laser:'Laser', kryo:'Kryo',
   path:'Vapaa piirros', text:'Kommentti'
 };
-const SHORT = { hevosenkenka:'Hevosen­kenkä', reika:'Reikä', operkuloitu:'Operkuloitu', makulareika:'Makula­reikä',
+const SHORT = { juoste:'Subretin. juoste', hevosenkenka:'Hevosen­kenkä', reika:'Reikä', operkuloitu:'Operkuloitu', makulareika:'Makula­reikä',
   verenvuoto:'Veren­vuoto', pigmentti:'Pigmentti', pvr:'PVR', lattice:'Lattice', skiisi:'Skiisi', jattirepeama:'Jätti­repeämä',
   dialyysi:'Dialyysi', demarkaatio:'Demar­kaatio', cerclage:'Cerclage', segmentti:'Segmentti', laser:'Laser', kryo:'Kryo' };
-const STAMPS = ['hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr'];
+const STAMPS = ['hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr','juoste'];
 const ARCS = ['lattice','skiisi','jattirepeama','dialyysi','demarkaatio'];
 const PLAN = new Set(['cerclage','segmentti','laser','kryo']);
 const ARC_W = { lattice:18, skiisi:44, jattirepeama:20, dialyysi:12, demarkaatio:4, laser:28, segmentti:30, cerclage:16 };
-const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr',
+const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr','juoste',
   'lattice','skiisi','jattirepeama','dialyysi','demarkaatio','cerclage','segmentti','laser','kryo'];
 
 /* ---------- tila ---------- */
@@ -541,7 +542,7 @@ function vesselTree(seed, amp){
   }
   return list;
 }
-let VCACHE=null;
+let VCACHE=null, WARP=p=>p;
 function vesselGeom(){
   if(VCACHE) return VCACHE;
   const yd=-DISC_Y/MM;                             // papillan keskipisteen korkeus (mm)
@@ -552,7 +553,7 @@ function vesselGeom(){
 function vesselMarkup(blue){
   const s = state.eye==='OD' ? 1 : -1, g=vesselGeom();
   const vein = blue ? '#1d4ed8' : '#a8232a', art = blue ? '#7aa7f7' : '#e8595d';
-  const toXY = m => crSample(m.map(([x,y])=>[CX+s*x*MM, CY-y*MM]), 2);
+  const toXY = m => crSample(m.map(([x,y])=>WARP([CX+s*x*MM, CY-y*MM])), 2);
   let out='';
   g.art.forEach(([m,w0,w1],i)=>{ out += `<path d="${taperD(wobble(toXY(m),3.2,i*1.9),w0*0.68,w1*0.8)}" fill="${art}"/>`; });
   g.vein.forEach(([m,w0,w1])=>{ out += `<path d="${taperD(toXY(m),w0,w1)}" fill="${vein}"/>`; });
@@ -646,6 +647,25 @@ const DEFS = `<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height
   <rect width="7" height="7" fill="#e5e5ea"/><line x1="0" y1="0" x2="0" y2="7" stroke="#636366" stroke-width="2.4"/></pattern>`;
 
 /* ---------- objektien piirto ---------- */
+/* PVR-tähtipoimu: kapenevat säteittäiset poimut, varjo + korostus, rypistynyt keskus */
+const PVR_SVG = (()=>{
+  const r=rng(5); let sh='', hl='';
+  for(let i=0;i<8;i++){
+    const a=i*45+r()*18, L=14+r()*7, bend=(r()-0.5)*0.6, pts=[];
+    for(let j=0;j<=12;j++){ const t=j/12, aa=rad(a+bend*60*t); pts.push([Math.cos(aa)*L*t, Math.sin(aa)*L*t]); }
+    sh += `<path d="${taperD(pts,4.2,0.3)}" fill="#1e3a8a" fill-opacity="0.55"/>`;
+    hl += `<path d="${taperD(offsetPts(pts,-0.9),1.4,0.15)}" fill="#ffffff" fill-opacity="0.9"/>`;
+  }
+  return sh + hl + `<circle r="3.6" fill="#1e3a8a" fill-opacity="0.7"/><circle cx="-0.9" cy="-0.9" r="1.3" fill="#fff" fill-opacity="0.8"/>`;
+})();
+/* subretinaalijuoste: haarautuva kellanvalkoinen nauha, pieni varjo alla */
+const JUOSTE_SVG = (()=>{
+  const main=crSample([[-20,6],[-11,1],[-2,3],[7,-2],[17,-6],[21,-12]],8);
+  const b1=crSample([[-2,3],[0,10],[4,16]],8), b2=crSample([[7,-2],[8,-10],[13,-17]],8);
+  const band=(pts,w0,w1)=>`<path d="${taperD(pts.map(p=>[p[0]+1.2,p[1]+1.6]),w0,w1)}" fill="#6b4f2a" fill-opacity="0.28"/>`+
+    `<path d="${taperD(pts,w0,w1)}" fill="#f4e4b8" stroke="#b8924d" stroke-width="0.9" stroke-linejoin="round"/>`;
+  return band(main,4.2,2.4)+band(b1,3,1.6)+band(b2,2.8,1.4);
+})();
 function stampInner(k){
   const R=C.red, B=C.blue;
   switch(k){
@@ -658,9 +678,10 @@ function stampInner(k){
     case 'makulareika': return `<circle r="11" fill="none" stroke="${B}" stroke-width="1.2" stroke-dasharray="2.2 2.2"/><circle r="6" fill="${R}" stroke="${B}" stroke-width="1.8"/>`;
     case 'verenvuoto': return `<path d="M-13,-4 C-13,-13 2,-15 9,-9 C17,-4 15,7 6,11 C-4,15 -15,7 -13,-4Z" fill="#c81e1e" fill-opacity="0.85"/>`;
     case 'pigmentti': return `<g fill="#1d1d1f"><circle cx="-8" cy="-4" r="3.2"/><circle cx="3" cy="-9" r="2.4"/><circle cx="9" cy="3" r="3.2"/><circle cx="-3" cy="7" r="2.7"/><circle cx="-13" cy="7" r="2"/></g>`;
-    case 'pvr': { let d=''; for(let i=0;i<6;i++){ const a=rad(i*60+15); d+=`M0,0L${f(16*Math.cos(a))},${f(16*Math.sin(a))}`; }
-      return `<path d="${d}" stroke="${B}" stroke-width="2.2" stroke-linecap="round"/><circle r="3.2" fill="${B}"/>`; }
-    case 'kryo': return `<circle r="12" fill="#48484a" fill-opacity="0.12" stroke="${C.gray}" stroke-width="1.8"/><circle r="5.5" fill="none" stroke="${C.gray}" stroke-width="1.4" stroke-dasharray="2 2"/>`;
+    case 'pvr': return PVR_SVG;
+    case 'juoste': return JUOSTE_SVG;
+    case 'kryo': return `<circle r="12.5" fill="#d8b98f" fill-opacity="0.45"/><circle r="12.5" fill="none" stroke="#6b4f33" stroke-width="1.2" stroke-dasharray="2.5 2"/>` +
+      `<g fill="#3b2a1c" fill-opacity="0.75"><circle cx="-4" cy="-3" r="1.6"/><circle cx="3.5" cy="-5" r="1.1"/><circle cx="5" cy="3" r="1.8"/><circle cx="-2" cy="5" r="1.2"/><circle cx="-7.5" cy="3" r="1"/><circle cx="1" cy="0" r="0.9"/></g>`;
   }
   return '';
 }
@@ -698,7 +719,8 @@ function arcMarkup(o){
       const rows=Math.max(1,Math.round(w/9));
       for(let k=0;k<rows;k++){
         const rr=r+(k-(rows-1)/2)*9, step=(11/rr)*180/Math.PI, off=(k%2)*step/2;
-        for(let t=a1+off; t<=a2+1e-6; t+=step){ const q=pol(t,rr); s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.8" fill="#3a3a3c"/>`; }
+        for(let t=a1+off; t<=a2+1e-6; t+=step){ const q=pol(t,rr);
+          s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.7" fill="#5a4130" stroke="#2a1d14" stroke-width="0.7"/><circle cx="${f(q[0]-0.5)}" cy="${f(q[1]-0.5)}" r="1.1" fill="#ead9b8"/>`; }
       }
       break; }
     case 'segmentti':
@@ -734,8 +756,8 @@ function legendSym(k){
     case 'skiisi': return `<rect x="-15" y="-8" width="30" height="16" rx="8" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-width="1.8" stroke-dasharray="5 3"/>`;
     case 'jattirepeama': case 'dialyysi': return `<rect x="-15" y="-6" width="30" height="12" rx="6" fill="${R}" stroke="${B}" stroke-width="1.8"/>`;
     case 'demarkaatio': return `<path d="M-15,0L15,0" stroke="#1d1d1f" stroke-width="4" stroke-dasharray="0.1 7" stroke-linecap="round"/>`;
-    case 'laser': return `<g fill="#3a3a3c"><circle cx="-10" r="2.8"/><circle r="2.8"/><circle cx="10" r="2.8"/></g>`;
-    case 'segmentti': case 'cerclage': return `<rect x="-15" y="-7" width="30" height="14" rx="2" fill="url(#hatch)" stroke="${C.gray}" stroke-width="1.6"/>`;
+    case 'laser': return [-10,0,10].map(x=>`<circle cx="${x}" r="3.4" fill="#4a3526" stroke="#2a1d14" stroke-width="0.8"/><circle cx="${x-0.6}" cy="-0.6" r="1.3" fill="#ead9b8"/>`).join('');
+    case 'segmentti': case 'cerclage': return `<rect x="-15" y="-7" width="30" height="14" rx="2" fill="#d9cbb8" stroke="#1d1d1f" stroke-opacity="0.6" stroke-width="1.2"/><rect x="-15" y="-2.5" width="30" height="3" fill="#fff" fill-opacity="0.9"/><rect x="-15" y="3" width="30" height="4" fill="#5b4a3a" fill-opacity="0.25"/>`;
   }
   return '';
 }
@@ -780,23 +802,147 @@ function selMarkup(o){
   return '';
 }
 
+/* ---------- ablaatiot: yhdistetty alue, bulloottinen varjostus ja poimut ---------- */
+function rdDense(o){
+  if(o.total){ const p=[]; for(let i=0;i<120;i++) p.push(pol(i*3,R_ORA+40)); return p; }
+  const n=o.pts.length, ext=[o.pts[n-1],...o.pts,o.pts[0],o.pts[1]];
+  return crSample(ext,8).slice(8, 8+n*8+1);
+}
+function inwardSign(pts){   // kumpaan suuntaan offsetPts siirtää sisäänpäin
+  let inside=0;
+  const o=offsetPts(pts,4);
+  for(let i=0;i<o.length;i+=5) inside += pointInPoly(o[i][0],o[i][1],pts) ? 1 : -1;
+  return inside>=0 ? 1 : -1;
+}
+/* takaraja (oran sisäpuolella olevat osat) erillisinä polkuina */
+function posteriorRuns(o){
+  const pts=rdDense(o), runs=[]; let run=[];
+  for(const p of pts){ if(toPolar(p[0],p[1]).r < R_ORA-6) run.push(p); else { if(run.length>3) runs.push(run); run=[]; } }
+  if(run.length>3) runs.push(run);
+  return runs;
+}
+/* poimut: aaltoilevia harjanteita takarajan suuntaisesti, korostus + varjo */
+function rdFolds(o){
+  let s='';
+  if(o.total){
+    for(const [rr,op] of [[150,0.9],[235,0.75],[320,0.55]]){
+      const z=[]; for(let i=0;i<=180;i++){ const a=i*2, w=5*Math.sin(rad(a)*7+rr)+3*Math.sin(rad(a)*13); z.push(pol(a, rr+w)); }
+      s += foldChunks(z, op, rng(rr));
+    }
+    return s;
+  }
+  const pts=rdDense(o), sg=inwardSign(pts);
+  for(const [d,op] of [[13,0.95],[28,0.75],[46,0.5]]){
+    const off=offsetPts(pts, sg*d).map((p,i)=>{   // aaltoilu pitkin rajaa
+      const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)], tx=b[0]-a[0], ty=b[1]-a[1], L=Math.hypot(tx,ty)||1;
+      const w=3.2*Math.sin(i*0.21+d)+1.6*Math.sin(i*0.53);
+      return [p[0]-ty/L*w*sg, p[1]+tx/L*w*sg]; });
+    let run=[];
+    const rr=rng(Math.round(d*7)+o.pts.length);
+    const flush=()=>{ s+=foldChunks(run, op, rr); run=[]; };
+    off.forEach((p,i)=>{
+      const ok = toPolar(pts[i][0],pts[i][1]).r < R_ORA-18 && toPolar(p[0],p[1]).r < R_ORA-10 && pointInPoly(p[0],p[1],pts);
+      if(ok) run.push(p); else flush();
+    });
+    flush();
+  }
+  return s;
+}
+/* pätkitään eri mittaisiksi poimuiksi, jotta pinta näyttää elävältä */
+function foldChunks(run, op, rr){
+  let s='', i=0;
+  while(i<run.length-6){ const len=18+Math.floor(rr()*40), piece=run.slice(i,i+len);
+    if(piece.length>6) s+=foldPair(piece, op*(0.6+rr()*0.4)); i+=len+3+Math.floor(rr()*10); }
+  return s;
+}
+function foldPair(z,op){
+  const d=polyD(z,false), dh=polyD(z.map(p=>[p[0]-1.2,p[1]-1.2]),false);
+  return `<path d="${d}" fill="none" stroke="#1e3a8a" stroke-opacity="${f(0.32*op*100)/100}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+         `<path d="${dh}" fill="none" stroke="#ffffff" stroke-opacity="${f(0.85*op*100)/100}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function rdDefs(rds){
+  const all=rds.map(o=>`<path d="${rdPathD(o)}"/>`).join('');
+  const bull=rds.filter(o=>o.bull).map(o=>`<path d="${rdPathD(o)}"/>`).join('');
+  const per=rds.filter(o=>o.bull).map(o=>`<clipPath id="rdc_${o.id}"><path d="${rdPathD(o)}"/></clipPath>` +
+    `<mask id="rdm_${o.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.filter(x=>x!==o).map(x=>`<path d="${rdPathD(x)}" fill="#000"/>`).join('')}</mask>`).join('');
+  return per + `<clipPath id="rdClip">${all}</clipPath><clipPath id="rdBullClip">${bull}</clipPath>` +
+    `<mask id="rdOutMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.map(o=>`<path d="${rdPathD(o)}" fill="#000"/>`).join('')}</mask>` +
+    `<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>` +
+    `<filter id="lift" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="2.2" dy="3" stdDeviation="1.6" flood-color="#0b1f5c" flood-opacity="0.35"/></filter>`;
+}
+function rdLayer(rds){
+  if(!rds.length) return '';
+  const union=rds.map(rdPathD).join(' ');
+  let s=`<g clip-path="url(#fundusClip)" pointer-events="none">`;
+  s += `<path d="${union}" fill="${C.blue}" fill-opacity="0.15"/>`;
+  // bulloottinen: sisäreunan varjo (koholla oleva verkkokalvo) ja kiiltävä harjanne
+  for(const o of rds.filter(o=>o.bull)){
+    const others=rds.filter(x=>x!==o);
+    s += `<g clip-path="url(#rdc_${o.id})"${others.length?` mask="url(#rdm_${o.id})"`:''}>`;
+    if(o.total) s += `<circle cx="${CX}" cy="${CY}" r="${R_ORA}" fill="none" stroke="#1e3a8a" stroke-opacity="0.22" stroke-width="40" filter="url(#soft)"/>`;
+    else s += posteriorRuns(o).map(run=>`<path d="${polyD(run,false)}" fill="none" stroke="#1e3a8a" stroke-opacity="0.34" stroke-width="36" stroke-linecap="round" filter="url(#soft)"/>`).join('');
+    s += rdFolds(o) + `</g>`;
+  }
+  // yhdistetty ääriviiva: sisäpuoliset rajat peitetään maskilla, joten päällekkäisyys ei näy
+  s += `<g mask="url(#rdOutMask)">${rds.map(o=>`<path d="${rdPathD(o)}" fill="none" stroke="${C.blue}" stroke-width="4.4" stroke-linejoin="round"/>`).join('')}</g>`;
+  s += `</g>`;
+  // osumakohteet valintaa varten
+  s += `<g clip-path="url(#fundusClip)">${rds.map(o=>`<path data-id="${o.id}" d="${rdPathD(o)}" fill="#fff" fill-opacity="0"/>`).join('')}</g>`;
+  return s;
+}
+/* ---------- plombit: harjanne, joka muokkaa pohjaa ---------- */
+function buckleGrad(o){
+  const Rg=R_PP+40, r=o.r, w=o.w, st=(rr,c,op)=>`<stop offset="${f(Math.max(0,Math.min(1,rr/Rg))*1000)/1000}" stop-color="${c}" stop-opacity="${op}"/>`;
+  return `<radialGradient id="bg_${o.id}" gradientUnits="userSpaceOnUse" cx="${CX}" cy="${CY}" r="${Rg}">` +
+    st(r-w/2-12,'#5b4a3a',0) + st(r-w/2,'#5b4a3a',0.38) + st(r-w*0.22,'#efe6da',0.55) + st(r-w*0.05,'#ffffff',0.9) +
+    st(r+w*0.25,'#d9cbb8',0.55) + st(r+w/2,'#5b4a3a',0.32) + st(r+w/2+12,'#5b4a3a',0) + `</radialGradient>`;
+}
+function buckleMarkup(o){
+  const {r,w,a1,a2}=o, full=o.kind==='cerclage', pad=12;
+  const shape = full ? `${circleD(r+w/2+pad)} ${circleD(Math.max(2,r-w/2-pad))}` : bandD(r,w+2*pad,a1-1.5,a2+1.5);
+  let s=`<path d="${shape}" fill="url(#bg_${o.id})" fill-rule="evenodd"/>`;
+  const edge = full ? `${circleD(r+w/2)} ${circleD(r-w/2)}` : `${arcD(r+w/2,a1,a2)} ${arcD(r-w/2,a1,a2)}`;
+  s += `<path d="${edge}" fill="none" stroke="#1d1d1f" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="${full?'none':'none'}"/>`;
+  if(!full){ for(const a of [a1,a2]){ const p1=pol(a,r-w/2), p2=pol(a,r+w/2); s+=`<path d="M${P(p1)}L${P(p2)}" stroke="#1d1d1f" stroke-opacity="0.55" stroke-width="1.2"/>`; } }
+  return `<g data-id="${o.id}">${s}</g>`;
+}
+/* suonet taipuvat harjanteen kohdalla */
+function buckleWarp(bks){
+  if(!bks.length) return p=>p;
+  return p=>{
+    const q=toPolar(p[0],p[1]); let a=q.a;
+    for(const b of bks){
+      const half=b.w/2+12, dr=q.r-b.r; if(Math.abs(dr)>=half) continue;
+      let env=1;
+      if(b.kind!=='cerclage'){ const mid=(b.a1+b.a2)/2, hs=(b.a2-b.a1)/2, da=Math.abs(dAng(mid,a));
+        if(da>hs+6) continue; env = da<=hs ? 1 : 1-(da-hs)/6; }
+      a += env*(4.5/q.r*180/Math.PI)*Math.sin(Math.PI*dr/half);
+    }
+    return pol(a,q.r);
+  };
+}
+
 /* ---------- renderöinti ---------- */
 function visibleObjects(){ return state.objects.filter(o => view.plan || !PLAN.has(kindOf(o))); }
 function render(opts={}){
   const exp=!!opts.export;
   const vis=visibleObjects();
   const rds=vis.filter(o=>o.type==='rd');
+  const bks=vis.filter(o=>o.type==='arc' && (o.kind==='cerclage'||o.kind==='segmentti'));
+  WARP=buckleWarp(bks);
   let s=`<defs>${DEFS}<clipPath id="fundusClip"><circle cx="${CX}" cy="${CY}" r="${R_ORA}"/></clipPath>` +
-        `<clipPath id="rdClip">${rds.map(o=>`<path d="${rdPathD(o)}"/>`).join('')}</clipPath></defs>`;
+        rdDefs(rds) + bks.map(buckleGrad).join('') + `</defs>`;
   s += `<rect x="0" y="0" width="1000" height="1200" fill="#ffffff"/>`;
   s += headerMarkup();
   s += baseUnder();
-  s += `<g clip-path="url(#fundusClip)">` + rds.map(o=>`<path data-id="${o.id}" d="${rdPathD(o)}" fill="${C.blue}" fill-opacity="0.16" stroke="${C.blue}" stroke-width="2.2" stroke-linejoin="round"/>`).join('') + `</g>`;
+  s += `<g clip-path="url(#fundusClip)">${bks.map(buckleMarkup).join('')}</g>`;
+  s += rdLayer(rds);
   s += discMarkup();
   s += `<g pointer-events="none" clip-path="url(#fundusClip)">${vesselMarkup(false)}</g>`;
   if(rds.length) s += `<g pointer-events="none" clip-path="url(#rdClip)"><g clip-path="url(#fundusClip)">${vesselMarkup(true)}</g></g>`;
+  if(rds.some(o=>o.bull)) s += `<g pointer-events="none" clip-path="url(#rdBullClip)"><g clip-path="url(#fundusClip)" filter="url(#lift)">${vesselMarkup(true)}</g></g>`;
   s += maculaMarkup();
-  for(const o of vis) if(o.type==='arc') s += arcMarkup(o);
+  for(const o of vis) if(o.type==='arc' && !bks.includes(o)) s += arcMarkup(o);
   for(const o of vis){
     if(o.type==='path') s += pathMarkup(o);
     else if(o.type==='stamp') s += stampMarkup(o);
@@ -843,7 +989,8 @@ function buildSummary(){
   for(const o of vis.filter(o=>o.type==='rd')){
     if(o.total){ found.push('Totaaliablaatio, makula irti.'); continue; }
     const ext=rdExtent(o), mac=pointInPoly(CX,CY,o.pts) ? 'makula irti' : 'makula kiinni';
-    found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
+    const nm=o.bull?'Bulloottinen ablaatio':'Ablaatio';
+    found.push(ext ? `${nm} klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
   }
   for(const o of vis.filter(o=>o.type==='stamp')){
     const q=toPolar(o.x,o.y);
@@ -914,11 +1061,19 @@ function duplicateSel(){
   else if(c.type==='text'){ c.x+=20; c.y+=20; if(c.tx!=null){ c.tx+=20; c.ty+=20; } }
   state.objects.push(c); selId=c.id; render();
 }
-/* Ablaatioita on yksi: uusi korvaa vanhan (Kumoa palauttaa) */
-function putRD(o, snap){
-  const old=state.objects.find(x=>x.type==='rd');
+/* Ablaatioita voi olla useita; päällekkäiset alueet yhdistyvät piirroksessa yhdeksi.
+   replaceId: korvaa valitun ablaation (kellotaulun Päivitä). */
+function putRD(o, snap, replaceId){
+  const old=replaceId && byId(replaceId);
+  if(!old){   // uusi alue, joka on kokonaan jo merkityn sisällä, ei lisää mitään
+    const inside=(x,y)=>state.objects.some(r=>r.type==='rd' && (r.total || pointInPoly(x,y,r.pts)));
+    const probe=o.total ? [[CX,CY],...[0,90,180,270].map(a=>pol(a,R_ORA-30))] : (()=>{ const n=o.pts.length, cx=o.pts.reduce((t,p)=>t+p[0],0)/n, cy=o.pts.reduce((t,p)=>t+p[1],0)/n;
+      return o.pts.map(p=>{ const q=toPolar(p[0],p[1]), r=pol(q.a, Math.min(q.r, R_ORA-30)), L=Math.hypot(cx-r[0],cy-r[1])||1;
+        return [r[0]+(cx-r[0])/L*8, r[1]+(cy-r[1])/L*8]; }); })();
+    if(state.objects.some(r=>r.type==='rd') && probe.every(p=>inside(p[0],p[1]))){ toast('Tämä alue on jo merkitty ablaatioksi'); return; }
+  }
   pushUndo(snap);
-  if(old){ state.objects=state.objects.map(x=>x===old ? {...o, id:old.id} : x); selId=old.id; toast('Ablaatio päivitetty'); }
+  if(old){ state.objects=state.objects.map(x=>x===old ? {...o, id:old.id, bull:old.bull} : x); selId=old.id; toast('Ablaatio päivitetty'); }
   else { state.objects.push(o); selId=o.id; }
 }
 function removeObj(id){ state.objects=state.objects.filter(o=>o.id!==id); if(selId===id) selId=null; }
@@ -1059,10 +1214,10 @@ function arcH(e,k,h1,h2,r,w){ const [a1,a2]=mirA(e,...hrs(h1,h2)); return {type:
 const R_PRE = Math.round((R_EQ+R_ORA)/2);        // ekvaattorin ja oran välissä
 const TEMPLATES = [
   {id:'st_on', name:'Ylätemporaalinen ablaatio', sub:'makula kiinni', build:e=>({objects:[rdH(e,8,1,false), stampH(e,'hevosenkenka',11,R_PRE-10)], header:{macula:'kiinni'}})},
-  {id:'sup_off', name:'Ylä-ablaatio', sub:'makula irti', build:e=>({objects:[rdH(e,8,3,true), stampH(e,'hevosenkenka',11,R_PRE-10), stampH(e,'reika',1,R_PRE+20)], header:{macula:'irti'}})},
+  {id:'sup_off', name:'Ylä-ablaatio', sub:'makula irti', build:e=>({objects:[{...rdH(e,8,3,true),bull:true}, stampH(e,'hevosenkenka',11,R_PRE-10), stampH(e,'reika',1,R_PRE+20)], header:{macula:'irti'}})},
   {id:'inf_on', name:'Ala-ablaatio + lattice', sub:'makula kiinni', build:e=>({objects:[rdH(e,4,8,false,RD_POST+15), arcH(e,'lattice',5,7,R_PRE), stampH(e,'reika',6.5,R_PRE)], header:{macula:'kiinni'}})},
-  {id:'total', name:'Totaaliablaatio + PVR', sub:'makula irti', build:e=>({objects:[rdH(e,0,12,true), stampH(e,'hevosenkenka',11,R_PRE-10), stampH(e,'pvr',7,R_EQ-70)], header:{macula:'irti', pvr:'C'}})},
-  {id:'grt', name:'Jättirepeämä klo 9–1', sub:'makula irti', build:e=>({objects:[rdH(e,7,3,true), arcH(e,'jattirepeama',9,1,R_ORA-28)], header:{macula:'irti'}})},
+  {id:'total', name:'Totaaliablaatio + PVR', sub:'makula irti', build:e=>({objects:[{...rdH(e,0,12,true),bull:true}, stampH(e,'hevosenkenka',11,R_PRE-10), stampH(e,'pvr',7,R_EQ-70), stampH(e,'pvr',4,R_EQ-40), stampH(e,'juoste',5.5,R_EQ-90)], header:{macula:'irti', pvr:'C'}})},
+  {id:'grt', name:'Jättirepeämä klo 9–1', sub:'makula irti', build:e=>({objects:[{...rdH(e,7,3,true),bull:true}, arcH(e,'jattirepeama',9,1,R_ORA-28)], header:{macula:'irti'}})},
   {id:'lattice', name:'Lattice + atrofinen reikä', sub:'ei ablaatiota', build:e=>({objects:[arcH(e,'lattice',10,12,R_PRE), stampH(e,'reika',11,R_PRE)], header:{}})},
   {id:'plan', name:'Cerclage + laser + kryo', sub:'leikkaussuunnitelma', build:e=>({objects:[{type:'arc', kind:'cerclage', r:R_PRE, w:16, a1:0, a2:360}, arcH(e,'laser',10,12,R_PRE-34,28), stampH(e,'kryo',11,R_PRE)], header:{}})},
 ];
@@ -1262,6 +1417,7 @@ function positionFloat(o){
   let h='';
   if(o.type!=='rd') h += fb('smaller','minus', o.type==='arc'?'Kapeampi ( - )':'Pienempi ( - )') + fb('bigger','plus', o.type==='arc'?'Leveämpi ( + )':'Isompi ( + )') + '<i></i>';
   if(o.type==='stamp') h += fb('rotR','rot','Käännä 15° (R)');
+  if(o.type==='rd') h += `<button data-act="bull" title="Näytä irtauma koholla olevana: varjostus ja poimut" style="${o.bull?'background:rgba(255,255,255,.2)':''}">${o.bull?'✓ ':''}Bulloottinen</button><i></i>`;
   if(o.type==='text') h += `<button data-act="edit" title="Muokkaa tekstiä">Muokkaa</button>`;
   if(o.type!=='rd' && o.type!=='text') h += fb('dup','dup','Monista (⌘/Ctrl+D)');
   h += fb('del','del','Poista (Delete)');
@@ -1384,8 +1540,10 @@ let dialSyncedId=null;
 function updatePanels(){
   const o=selId && byId(selId), box=$('selBox');
   const hasRD=state.objects.some(x=>x.type==='rd');
-  $('rdAdd').textContent = hasRD ? 'Päivitä' : 'Lisää';
-  $('rdAdd').title = hasRD ? 'Korvaa nykyinen ablaatio valitulla' : 'Lisää ablaatio piirrokseen';
+  const rdSelOn = !!(o && o.type==='rd');
+  $('rdAdd').textContent = rdSelOn ? 'Päivitä valittu' : (hasRD ? 'Lisää uusi' : 'Lisää');
+  $('rdAdd').title = rdSelOn ? 'Muuta valitun ablaation laajuutta' : 'Lisää ablaatio – päällekkäiset alueet yhdistyvät';
+  $('rdNew').style.display = rdSelOn ? '' : 'none';
   if(o && o.type==='rd' && dialSyncedId!==o.id){
     if(o.total){ rdSel.h1=12; rdSel.h2=12; rdSel.macOff=true; }
     else { const e=rdExtent(o); if(e){ rdSel.h1=hourStr(e[0]); rdSel.h2=hourStr(e[1]); } rdSel.macOff=pointInPoly(CX,CY,o.pts); }
@@ -1442,6 +1600,7 @@ function init(){
       else if(a==='smaller') sizeSel(-1); else if(a==='bigger') sizeSel(1);
       else if(a==='del') delSelected();
       else if(a==='dup') duplicateSel();
+      else if(a==='bull'){ const o=byId(selId); if(o){ pushUndo(); o.bull=!o.bull; render(); } }
       else if(a==='edit'){ const o=byId(selId); ask({title:'Muokkaa kommenttia', input:o.text, okText:'Tallenna'}).then(t=>{ if(typeof t==='string'&&t.trim()){ pushUndo(); o.text=t.trim(); render(); } }); }
       return; }
     const eb=e.target.closest('[data-eye]'); if(eb){ setEye(eb.dataset.eye); return; }
@@ -1456,9 +1615,10 @@ function init(){
   $('cerclageBtn').addEventListener('click', ()=>{ pushUndo(); const o={id:nid(), type:'arc', kind:'cerclage', r:R_PRE, w:16, a1:0, a2:360}; state.objects.push(o); setTool('select'); selId=o.id; render(); });
   $('rdAdd').addEventListener('click', ()=>{
     const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
-    putRD(o); state.header.macula = (rdSel.macOff||o.total) ? 'irti' : 'kiinni'; syncHeaderInputs();
+    const sel=selId&&byId(selId); putRD(o, null, sel&&sel.type==='rd' ? sel.id : null); state.header.macula = (rdSel.macOff||o.total) ? 'irti' : 'kiinni'; syncHeaderInputs();
     setTool('select'); render();
   });
+  $('rdNew').addEventListener('click', ()=>{ selId=null; $('rdAdd').click(); });
   $('undoBtn').addEventListener('click', undo); $('redoBtn').addEventListener('click', redo);
   $('copyImgBtn').addEventListener('click', copyImage);
   $('copyTxtBtn').addEventListener('click', copyText);

@@ -33,11 +33,18 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.4)
+
+- Ablaatioita voi olla useita (`putRD`). Päällekkäiset alueet yhdistyvät piirroksessa: yhteinen täyttö ja ääriviiva, jonka sisäosat peitetään maskilla `rdOutMask`. Kokonaan jo merkityn alueen sisään ei lisätä uutta. Valittu ablaatio päivitetään kellotaululla, "+ Lisää uusi alue" lisää uuden.
+- Bulloottinen ablaatio (`o.bull`, pikatyökalurivin kytkin): takarajan sisäpuolinen pehmeä varjo (`filter#soft`), aaltoilevat poimut (`rdFolds`, korostus + varjo) ja koholla olevien suonten varjo (`filter#lift`). Viety PNG säilyttää efektit.
+- Uudet/realistisemmat leimat: PVR-tähtipoimu (`PVR_SVG`), subretinaalijuoste (`juoste`, `JUOSTE_SVG`), kryoarpi pigmentteineen, laserarvet.
+- Plombit muokkaavat pohjaa: cerclage ja segmentti piirretään harjanteena (säteittäinen liukuväri `bg_<id>`, tummat reunaviivat) suonten alle, ja suonet taipuvat harjanteen kohdalla (`buckleWarp` → `WARP`).
+
 ## Toteutettu (v0.3)
 
 - Verisuonipuu `VTREE` (laskimot ja valtimot omina puinaan, haarat kiinnittyvät emoon), pehmeä mutkittelu `meanderMM` siemenellisellä satunnaisluvulla `rng` – piirros on joka kerta sama. Alakaari peilataan papillan vaakatason suhteen.
 - Papillan kuoppa ISNT-säännön mukaan (`discMarkup`), vorteksilaskimoiden ampullat ≈1,5 × 1 mm haaroineen.
-- Ablaatioita on yksi (`putRD`): Lisää-painike muuttuu Päivitä-painikkeeksi, vapaa raja korvaa vanhan. Valittu ablaatio synkronoi kellotaulun.
+- Valittu ablaatio synkronoi kellotaulun.
 - Hevosenkenkärepeämä uusittu (U-reuna kärki taaksepäin, läppä kohti oraa). Leimojen viivat ohenevat suhteessa kokoon.
 - Koon säätö: kulmakahva ja kääntökahva leimoissa, leveyskahva kaarissa, pikatyökalurivi (`#floatbar`) valitun kohteen yllä, +/− ja R -näppäimet, ⌘/Ctrl+D monistaa, nipistys/Ctrl+rulla. Viimeisin leimakoko muistetaan lajeittain (`lastSize`).
 - Leimat voi raahata paneelista suoraan piirrokseen. Lisäyksen jälkeen työkalu palaa valintaan ja uusi kohde on valittuna.
@@ -58,7 +65,7 @@ OD/OS (peilaus kysytään), kehät, ora serrata, kellotunnit, papilla, suonirung
 1. **Testaa Apotissa:** liittyykö kuva merkintäeditoriin Ctrl+V:llä HUS:n Edgessä? Jos ei, selvitä varareitti (media-liite tai muu).
 2. Indirektin oftalmoskopian käänteinen näkymä kytkimenä (piirros käännetään 180°, tekstit pysyvät pystyssä).
 3. Lincoffin säännöt: ablaation muodon perusteella vihjeenä näytettävä todennäköinen primaarirepeämän sijainti.
-4. Lisää leimoja: snail track, choroidean irtauma, subretinaaliset juosteet, lasiaisverenvuoto, tamponaattikupla.
+4. Lisää leimoja: snail track, choroidean irtauma, lasiaisverenvuoto, tamponaattikupla.
 5. Moninkertainen valinta, kopioi/liitä objekteja, objektin monistus.
 6. Kosketuskäytön hionta iPadilla (isommat kahvat, kahden sormen zoom?).
 7. Kommenteille monirivinen teksti.
