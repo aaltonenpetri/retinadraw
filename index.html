@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetinaDraw – pohjapiirros</title>
+<style>
+  :root{
+    --bg:#f3f4f6; --panel:#ffffff; --line:#e5e7eb; --text:#111827; --muted:#6b7280;
+    --accent:#1d4ed8; --accent-soft:#dbeafe; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;
+    background:var(--panel);border-bottom:1px solid var(--line)}
+  header.top h1{font-size:17px;margin:0 12px 0 0;letter-spacing:.2px}
+  header.top h1 span{color:var(--accent)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:6px 14px;font-weight:700}
+  .seg button.on{background:var(--accent);color:#fff}
+  button,select,input{font:inherit}
+  button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--text)}
+  button:hover{background:#f9fafb}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  button.primary:hover{background:#1e40af}
+  button:disabled{opacity:.4;cursor:default}
+  select,input[type=text],input[type=date]{border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:#fff;width:100%}
+  .spacer{flex:1}
+  .layout{display:grid;grid-template-columns:236px minmax(0,1fr) 290px;gap:12px;padding:12px;align-items:start}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    max-height:calc(100vh - 80px);overflow:auto}
+  aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:12px 0 6px}
+  aside h2:first-child{margin-top:2px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .tools button{display:flex;align-items:center;gap:6px;text-align:left;padding:5px 7px;font-size:12.5px;min-height:34px}
+  .tools button svg{flex:none}
+  .tools button.on{background:var(--accent-soft);border-color:var(--accent);color:#1e3a8a}
+  .tools .wide{grid-column:1 / -1}
+  .tools button{min-width:0;overflow-wrap:anywhere}
+  .tools.one{grid-template-columns:1fr}
+  .hint{font-size:11.5px;color:var(--muted);margin:5px 0 0}
+  .row{display:flex;gap:6px;align-items:center;margin:5px 0}
+  .row label{min-width:86px;color:#374151;font-size:12.5px}
+  .palette{display:flex;flex-wrap:wrap;gap:5px}
+  .swatch{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);padding:0}
+  .swatch.on{box-shadow:0 0 0 2px var(--text)}
+  main{display:flex;flex-direction:column;align-items:center}
+  #svg{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 1px var(--line);
+    width:100%;max-width:calc((100vh - 110px) / 1.2);height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+  #readout{height:22px;margin-top:6px;color:var(--muted);font-size:13px}
+  #summary{width:100%;min-height:120px;border:1px solid var(--line);border-radius:8px;padding:6px;font:12.5px/1.4 inherit;resize:vertical}
+  .selbox{font-size:12.5px;color:#374151}
+  .selbox .name{font-weight:600;margin-bottom:5px}
+  .btns{display:flex;flex-wrap:wrap;gap:5px}
+  .btns button{padding:5px 8px;font-size:12.5px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#111827;color:#fff;padding:9px 14px;border-radius:9px;font-size:13.5px;transition:.25s;pointer-events:none;max-width:90vw}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .legendnote{font-size:11.5px;color:var(--muted)}
+  @media (max-width:1100px){
+    .layout{grid-template-columns:1fr}
+    aside{max-height:none}
+    main{order:-1}
+    #svg{max-width:min(100%, calc((100vh - 120px) / 1.2))}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Retina<span>Draw</span></h1>
+  <div class="seg" id="eyeSeg">
+    <button data-eye="OD" class="on" title="Oikea silmä">OD</button>
+    <button data-eye="OS" title="Vasen silmä">OS</button>
+  </div>
+  <select id="tplSelect" style="width:auto;max-width:300px">
+    <option value="">Mallit…</option>
+  </select>
+  <button id="undoBtn" title="Kumoa (Ctrl+Z)">↶ Kumoa</button>
+  <button id="redoBtn" title="Tee uudelleen (Ctrl+Shift+Z)">↷ Uudelleen</button>
+  <div class="spacer"></div>
+  <button id="clearBtn">Tyhjennä</button>
+  <button class="primary" id="copyImgBtn" title="Kopioi kuva leikepöydälle (Ctrl+C kun mitään ei ole valittuna)">⧉ Kopioi kuva</button>
+</header>
+
+<div class="layout">
+  <aside id="left">
+    <h2>Työkalut</h2>
+    <div class="tools">
+      <button data-tool="select" class="on">⤧ Valitse / siirrä</button>
+      <button data-tool="erase">⌫ Kumi</button>
+      <button data-tool="pen">✎ Kynä</button>
+      <button data-tool="area">▨ Täyttöalue</button>
+      <button data-tool="text" class="wide">💬 Kommentti (vedä nuoli kohteesta)</button>
+    </div>
+
+    <h2>Ablaatio</h2>
+    <div class="row"><label>Kellotunnit</label>
+      <select id="rdFrom" style="width:62px"></select><span>–</span><select id="rdTo" style="width:62px"></select></div>
+    <div class="row"><label>Makula</label>
+      <select id="rdMac"><option value="on">kiinni</option><option value="off">irti</option></select></div>
+    <div class="tools">
+      <button id="rdAdd" class="wide primary" style="justify-content:center">Lisää ablaatio</button>
+      <button data-tool="rdfree" class="wide">〰 Piirrä ablaation raja vapaasti</button>
+    </div>
+    <p class="hint">Irtauman sisällä suonet muuttuvat sinisiksi. Valitse ablaatio ja muokkaa rajaa raahaamalla pisteitä.</p>
+
+    <h2>Löydökset (leimat)</h2>
+    <div class="tools one" id="stampTools"></div>
+    <p class="hint">Leima kääntyy automaattisesti niin, että sen etureuna osoittaa kohti oraa.</p>
+
+    <h2>Kaaret – vedä kehää pitkin</h2>
+    <div class="tools one" id="arcTools"></div>
+
+    <h2>Leikkaussuunnitelma</h2>
+    <div class="tools" id="planTools"></div>
+
+    <h2>Väri ja viiva</h2>
+    <div class="palette" id="palette"></div>
+    <p class="hint" id="colorHint"></p>
+    <div class="row"><label>Viivan paksuus</label>
+      <select id="penWidth"><option value="2">ohut</option><option value="4" selected>keski</option><option value="8">paksu</option></select></div>
+
+    <h2>Näkymä</h2>
+    <div class="row"><label><input type="checkbox" id="vClock" checked> Kellotuntiviivat</label></div>
+    <div class="row"><label><input type="checkbox" id="vPlan" checked> Suunnitelmakerros</label></div>
+  </aside>
+
+  <main>
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200" width="1000" height="1200"></svg>
+    <div id="readout"></div>
+  </main>
+
+  <aside id="right">
+    <h2>Otsikkotiedot (näkyvät kuvassa)</h2>
+    <div class="row"><label>Otsikko</label><input type="text" id="hTitle" placeholder="Pohjapiirros"></div>
+    <div class="row"><label>Päivämäärä</label><input type="date" id="hDate"></div>
+    <div class="row"><label>Makula</label><select id="hMacula"><option value="">—</option><option>kiinni</option><option>irti</option></select></div>
+    <div class="row"><label>PVR</label><select id="hPvr"><option value="">—</option><option>A</option><option>B</option><option>C</option></select></div>
+    <div class="row"><label>Linssi</label><select id="hLens"><option value="">—</option><option>faakia</option><option>pseudofakia</option><option>afakia</option></select></div>
+    <div class="row"><label>Tamponaatti</label><select id="hTamp"><option value="">—</option><option>ilma</option><option>SF6</option><option>C2F6</option><option>C3F8</option><option>silikoniöljy</option></select></div>
+    <p class="hint">Älä kirjoita kuvaan potilaan tunnisteita.</p>
+
+    <h2>Valittu kohde</h2>
+    <div class="selbox" id="selBox"></div>
+
+    <h2>Tekstiyhteenveto</h2>
+    <textarea id="summary" readonly></textarea>
+    <div class="btns" style="margin-top:6px"><button id="copyTxtBtn">Kopioi teksti</button></div>
+
+    <h2>Vienti</h2>
+    <div class="row"><label>Kuvan leveys</label>
+      <select id="expW"><option>600</option><option selected>800</option><option>1000</option><option>1200</option></select></div>
+    <div class="btns">
+      <button class="primary" id="copyImgBtn2">⧉ Kopioi kuva</button>
+      <button id="dlBtn">⭳ Lataa PNG</button>
+    </div>
+
+    <h2>Omat mallit</h2>
+    <div class="btns">
+      <button id="saveTplBtn">Tallenna omaksi malliksi</button>
+      <button id="delTplBtn">Poista oma malli</button>
+    </div>
+    <p class="legendnote">Omat mallit tallentuvat vain tämän selaimen muistiin.</p>
+  </aside>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================================
+   RetinaDraw – yksitiedostoinen pohjapiirrossovellus.
+   Koordinaatit: SVG viewBox 0 0 1000 1200. Pohjan keskipiste (fovea) CX,CY.
+   Kulma a = asteet myötäpäivään klo 12:sta (klo 3 = 90°). Näkymä edestä
+   (kuten pohjakuvassa): OD:llä papilla oikealla, OS:llä vasemmalla.
+   ========================================================================= */
+const CX = 500, CY = 600, R_ORA = 440, R_EQ = 290, R_ARC = 150, DISC_OFF = 62, DISC_R = 26;
+const FONT = 'Helvetica, Arial, sans-serif';
+const C = { red:'#d62828', blue:'#1d4ed8', black:'#111111', green:'#15803d', yellow:'#ca8a04', brown:'#8b5a2b', gray:'#374151' };
+const PALETTE = [
+  ['red','Punainen','kiinni oleva verkkokalvo, verenvuoto'],
+  ['blue','Sininen','irtauma, repeämien reunat'],
+  ['black','Musta','pigmentti'],
+  ['green','Vihreä','lasiaissamentumat'],
+  ['yellow','Keltainen','eksudaatit, turvotus'],
+  ['brown','Ruskea','suonikalvo, nevus'],
+];
+const NAMES = {
+  rd:'Ablaatio', hevosenkenka:'Hevosenkenkärepeämä', reika:'Pyöreä reikä', operkuloitu:'Operkuloitu reikä',
+  makulareika:'Makulareikä', verenvuoto:'Verenvuoto', pigmentti:'Pigmentti', pvr:'PVR-tähtipoimu',
+  lattice:'Lattice', skiisi:'Retinoskiisi', jattirepeama:'Jättirepeämä', dialyysi:'Dialyysi',
+  demarkaatio:'Demarkaatioviiva', cerclage:'Cerclage', segmentti:'Segmenttiplombi', laser:'Laser', kryo:'Kryo',
+  path:'Vapaa piirros', text:'Kommentti'
+};
+const STAMPS = ['hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr'];
+const ARCS = ['lattice','skiisi','jattirepeama','dialyysi','demarkaatio'];
+const PLAN = new Set(['cerclage','segmentti','laser','kryo']);
+const ARC_W = { lattice:20, skiisi:50, jattirepeama:22, dialyysi:14, demarkaatio:4, laser:30, segmentti:30, cerclage:18 };
+const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr',
+  'lattice','skiisi','jattirepeama','dialyysi','demarkaatio','cerclage','segmentti','laser','kryo'];
+
+/* ---------- tila ---------- */
+const state = { eye:'OD', header:{ title:'', date:todayISO(), macula:'', pvr:'', lens:'', tamp:'' }, objects:[] };
+const view = { clock:true, plan:true };
+let tool = 'select', penColor = 'red', penWidth = 4, exportW = 800;
+let selId = null, seq = 0, drag = null;
+const undoStack = [], redoStack = [];
+
+const svg = document.getElementById('svg');
+const $ = id => document.getElementById(id);
+
+/* ---------- apufunktiot ---------- */
+function todayISO(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function fmtDate(iso){ if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${+d}.${+m}.${y}`; }
+const rad = d => d*Math.PI/180;
+const f = n => Math.round(n*10)/10;
+const P = p => `${f(p[0])},${f(p[1])}`;
+function pol(a,r){ return [CX + r*Math.sin(rad(a)), CY - r*Math.cos(rad(a))]; }
+function toPolar(x,y){ const dx=x-CX, dy=y-CY; let a=Math.atan2(dx,-dy)*180/Math.PI; if(a<0) a+=360; return { a, r:Math.hypot(dx,dy) }; }
+function norm(a){ a%=360; return a<0 ? a+360 : a; }
+function dAng(a,b){ let d=norm(b-a); if(d>180) d-=360; return d; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function nid(){ return 'o' + (++seq); }
+function byId(id){ return state.objects.find(o => o.id === id); }
+function kindOf(o){ return (o.type==='stamp' || o.type==='arc') ? o.kind : o.type; }
+function hourStr(a){ const h=Math.round(norm(a)/30)%12; return h===0 ? 12 : h; }
+function zone(r){
+  if(r < 60) return 'makula-alueella';
+  if(r < R_ARC+30) return 'verisuonikaarten tasolla';
+  if(r < R_EQ-22) return 'ekvaattorin takana';
+  if(r <= R_EQ+22) return 'ekvaattorin tasolla';
+  if(r < R_ORA-25) return 'ekvaattorin edessä';
+  return 'oran tasolla';
+}
+function crPath(pts, closed){
+  const n=pts.length; if(n<2) return '';
+  if(n===2) return `M${P(pts[0])}L${P(pts[1])}` + (closed?'Z':'');
+  const Q = i => closed ? pts[(i+n)%n] : pts[Math.max(0, Math.min(n-1, i))];
+  let d = `M${P(pts[0])}`;
+  const segs = closed ? n : n-1;
+  for(let i=0;i<segs;i++){
+    const p0=Q(i-1), p1=Q(i), p2=Q(i+1), p3=Q(i+2);
+    const c1=[p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6];
+    const c2=[p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6];
+    d += `C${P(c1)} ${P(c2)} ${P(p2)}`;
+  }
+  return d + (closed?'Z':'');
+}
+function polyD(pts, closed){ return pts.length ? 'M' + pts.map(P).join('L') + (closed?'Z':'') : ''; }
+function offsetPts(pts,d){
+  return pts.map((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+    const tx=b[0]-a[0], ty=b[1]-a[1], L=Math.hypot(tx,ty)||1; return [p[0]-ty/L*d, p[1]+tx/L*d]; });
+}
+function pointInPoly(x,y,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const [xi,yi]=pts[i],[xj,yj]=pts[j];
+    if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+function simplify(pts,minD){
+  if(!pts.length) return [];
+  const out=[pts[0]];
+  for(const p of pts){ const l=out[out.length-1]; if(Math.hypot(p[0]-l[0],p[1]-l[1])>=minD) out.push(p); }
+  return out.map(p=>[f(p[0]),f(p[1])]);
+}
+
+/* ---------- geometria: kaaret ja vyöt ---------- */
+function circleD(r){ return `M${f(CX-r)},${CY}a${f(r)},${f(r)} 0 1,0 ${f(2*r)},0a${f(r)},${f(r)} 0 1,0 ${f(-2*r)},0Z`; }
+function arcD(r,a1,a2){
+  const span=a2-a1; if(span>=359.5) return circleD(r);
+  return `M${P(pol(a1,r))}A${f(r)},${f(r)} 0 ${span>180?1:0} 1 ${P(pol(a2,r))}`;
+}
+function bandD(r,w,a1,a2){
+  const ro=r+w/2, ri=Math.max(2,r-w/2), L=(a2-a1)>180?1:0, c=f(w/2);
+  return `M${P(pol(a1,ro))}A${f(ro)},${f(ro)} 0 ${L} 1 ${P(pol(a2,ro))}` +
+         `A${c},${c} 0 0 1 ${P(pol(a2,ri))}` +
+         `A${f(ri)},${f(ri)} 0 ${L} 0 ${P(pol(a1,ri))}` +
+         `A${c},${c} 0 0 1 ${P(pol(a1,ro))}Z`;
+}
+
+/* ---------- ablaation muoto ---------- */
+function makeRDpts(a1,a2,macOff,rPost){
+  const span=a2-a1, RO=R_ORA+28;
+  if(span>=345){ const pts=[]; for(let i=0;i<18;i++) pts.push(pol(i*20,RO+4)); return { total:true, pts:pts.map(p=>[f(p[0]),f(p[1])]) }; }
+  const pts=[];
+  const n=Math.max(2,Math.ceil(span/15));
+  for(let i=0;i<=n;i++) pts.push(pol(a1+span*i/n, RO));
+  if(!macOff){
+    pts.push(pol(a2,(R_ORA+rPost)/2));
+    const m=Math.max(1,Math.ceil(span/30));
+    for(let i=0;i<=m;i++) pts.push(pol(a2-span*i/m, rPost));
+    pts.push(pol(a1,(R_ORA+rPost)/2));
+  } else {
+    const mid=a1+span/2;
+    pts.push(pol(a2,165));
+    pts.push(pol(mid+180,70));
+    pts.push(pol(a1,165));
+  }
+  return { total:false, pts:pts.map(p=>[f(p[0]),f(p[1])]) };
+}
+function rdPathD(o){ return o.total ? circleD(R_ORA+40) : crPath(o.pts,true); }
+
+/* ---------- pohjan piirto ---------- */
+const V_MAIN = [
+  [[62,-12],[50,-62],[18,-118],[-40,-156],[-130,-170],[-220,-160],[-300,-140],[-375,-118]],
+  [[68,-14],[92,-72],[130,-150],[172,-230],[212,-312]],
+  [[86,-4],[170,-10],[270,-18],[372,-30]],
+];
+const V_TWIG = [
+  [[18,-118],[-22,-82],[-62,-60]],
+  [[-40,-156],[-62,-250],[-95,-350]],
+  [[-220,-160],[-262,-245],[-292,-322]],
+  [[130,-150],[62,-252],[22,-372]],
+  [[172,-230],[262,-262],[340,-262]],
+];
+function vesselMarkup(blue){
+  const s = state.eye==='OD' ? 1 : -1;
+  const vein = blue ? '#1e3a8a' : '#9f1d1d', art = blue ? '#3b82f6' : '#e34a4a';
+  let out='';
+  const draw=(lines,vw,aw,off)=>{
+    for(const sy of [1,-1]) for(const L of lines){
+      const pts=L.map(([x,y])=>[CX+s*x, CY+sy*y]);
+      out += `<path d="${crPath(pts,false)}" fill="none" stroke="${vein}" stroke-width="${vw}" stroke-linecap="round"/>`;
+      out += `<path d="${crPath(offsetPts(pts,off*sy*s),false)}" fill="none" stroke="${art}" stroke-width="${aw}" stroke-linecap="round"/>`;
+    }
+  };
+  draw(V_MAIN,5.5,3.2,6);
+  draw(V_TWIG,3,1.8,3.5);
+  return out;
+}
+function baseUnder(){
+  let s='';
+  s += `<circle cx="${CX}" cy="${CY}" r="${R_ORA+20}" fill="#ffffff" stroke="#cfd4da" stroke-width="1.2"/>`;
+  s += `<circle cx="${CX}" cy="${CY}" r="${R_ORA}" fill="#fffdfa"/>`;
+  if(view.clock){
+    let d='';
+    for(let h=0;h<12;h++){ const a=h*30; d+=`M${P(pol(a,95))}L${P(pol(a,R_ORA))}`; }
+    s += `<path d="${d}" stroke="#e3e6ea" stroke-width="1.2" fill="none"/>`;
+  }
+  s += `<circle cx="${CX}" cy="${CY}" r="${R_EQ}" fill="none" stroke="#8b95a1" stroke-width="1.6" stroke-dasharray="10 7"/>`;
+  const z=[]; for(let i=0;i<=144;i++) z.push(pol(i*2.5, i%2 ? R_ORA-7 : R_ORA));
+  s += `<path d="${polyD(z,false)}" fill="none" stroke="#7b8794" stroke-width="1.4" stroke-linejoin="round"/>`;
+  for(let h=1;h<=12;h++){ const p=pol(h*30,R_ORA+40);
+    s += `<text x="${f(p[0])}" y="${f(p[1])}" font-family="${FONT}" font-size="22" fill="#4b5563" text-anchor="middle" dominant-baseline="central">${h}</text>`; }
+  const nasal = state.eye==='OD' ? 90 : 270;
+  const pn=pol(nasal,R_ORA-26), pt=pol(nasal+180,R_ORA-26);
+  s += `<text x="${f(pn[0])}" y="${f(pn[1])}" font-family="${FONT}" font-size="17" fill="#9ca3af" text-anchor="middle" dominant-baseline="central">N</text>`;
+  s += `<text x="${f(pt[0])}" y="${f(pt[1])}" font-family="${FONT}" font-size="17" fill="#9ca3af" text-anchor="middle" dominant-baseline="central">T</text>`;
+  return `<g pointer-events="none">${s}</g>`;
+}
+function baseOver(){
+  const dx = CX + (state.eye==='OD' ? DISC_OFF : -DISC_OFF);
+  return `<g pointer-events="none">
+    <circle cx="${CX}" cy="${CY}" r="58" fill="none" stroke="#d6c2a0" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <circle cx="${CX}" cy="${CY}" r="3.2" fill="#a07a4a"/>
+    <circle cx="${dx}" cy="${CY}" r="${DISC_R}" fill="#f6dfb3" stroke="#c2884a" stroke-width="2"/>
+    <circle cx="${dx+(state.eye==='OD'?-3:3)}" cy="${CY}" r="10" fill="#fcefd6"/>
+  </g>`;
+}
+function headerMarkup(){
+  const h=state.header, sub = state.eye==='OD' ? 'oikea silmä' : 'vasen silmä';
+  const parts=[fmtDate(h.date)];
+  if(h.macula) parts.push('Makula ' + h.macula);
+  if(h.pvr) parts.push('PVR ' + h.pvr);
+  if(h.lens) parts.push(h.lens.charAt(0).toUpperCase()+h.lens.slice(1));
+  if(h.tamp) parts.push('Tamponaatti: ' + h.tamp);
+  return `<g font-family="${FONT}" pointer-events="none">
+    <text x="28" y="68" font-size="54" font-weight="700" fill="#111">${state.eye}</text>
+    <text x="140" y="46" font-size="26" font-weight="600" fill="#111">${esc(h.title||'Pohjapiirros')}<tspan fill="#6b7280" font-weight="400" font-size="20">  (${sub})</tspan></text>
+    <text x="140" y="80" font-size="20" fill="#374151">${esc(parts.filter(Boolean).join('   ·   '))}</text>
+    <line x1="20" y1="98" x2="980" y2="98" stroke="#e5e7eb" stroke-width="2"/></g>`;
+}
+const DEFS = `<pattern id="hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+  <rect width="8" height="8" fill="#e5e7eb"/><line x1="0" y1="0" x2="0" y2="8" stroke="#6b7280" stroke-width="3"/></pattern>`;
+
+/* ---------- objektien piirto ---------- */
+function stampInner(k){
+  const R=C.red, B=C.blue;
+  switch(k){
+    case 'hevosenkenka': return `<path d="M-14,-8 Q-16,15 0,17 Q16,15 14,-8 Q7,-1 0,-1 Q-7,-1 -14,-8Z" fill="${R}" stroke="${B}" stroke-width="2.5" stroke-linejoin="round"/><path d="M-14,-8 Q-12,-24 0,-25 Q12,-24 14,-8" fill="none" stroke="${B}" stroke-width="2"/>`;
+    case 'reika': return `<circle r="8" fill="${R}" stroke="${B}" stroke-width="2.5"/>`;
+    case 'operkuloitu': return `<circle cy="4" r="8" fill="${R}" stroke="${B}" stroke-width="2.5"/><circle cy="-15" r="5" fill="none" stroke="${B}" stroke-width="2"/>`;
+    case 'makulareika': return `<circle r="12" fill="none" stroke="${B}" stroke-width="1.3" stroke-dasharray="2.5 2.5"/><circle r="7" fill="${R}" stroke="${B}" stroke-width="2"/>`;
+    case 'verenvuoto': return `<path d="M-14,-4 C-14,-14 2,-16 10,-10 C18,-4 16,8 6,12 C-4,16 -16,8 -14,-4Z" fill="#c81e1e" fill-opacity="0.85"/>`;
+    case 'pigmentti': return `<g fill="#111"><circle cx="-8" cy="-4" r="3.5"/><circle cx="3" cy="-9" r="2.6"/><circle cx="9" cy="3" r="3.5"/><circle cx="-3" cy="7" r="3"/><circle cx="-13" cy="7" r="2.2"/></g>`;
+    case 'pvr': { let d=''; for(let i=0;i<6;i++){ const a=rad(i*60+15); d+=`M0,0L${f(17*Math.cos(a))},${f(17*Math.sin(a))}`; }
+      return `<path d="${d}" stroke="${B}" stroke-width="2.6" stroke-linecap="round"/><circle r="3.5" fill="${B}"/>`; }
+    case 'kryo': return `<circle r="13" fill="#4b5563" fill-opacity="0.15" stroke="${C.gray}" stroke-width="2"/><circle r="6" fill="none" stroke="${C.gray}" stroke-width="1.5" stroke-dasharray="2 2"/>`;
+  }
+  return '';
+}
+function stampMarkup(o){
+  return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)}) rotate(${f(o.rot)}) scale(${f(o.s*100)/100})"><circle r="20" fill="#fff" fill-opacity="0"/>${stampInner(o.kind)}</g>`;
+}
+function arcMarkup(o){
+  const {r,w,a1,a2}=o, B=C.blue, R=C.red;
+  let s='';
+  switch(o.kind){
+    case 'lattice': {
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="${B}" fill-opacity="0.06" stroke="${B}" stroke-width="2"/>`;
+      const step=(14/r)*180/Math.PI, h=w/2-3, d=step*0.38; let hd='', dots=''; let i=0;
+      for(let t=a1+step*0.7; t<=a2-step*0.7+1e-6; t+=step, i++){
+        hd += `M${P(pol(t-d,r-h))}L${P(pol(t+d,r+h))}M${P(pol(t+d,r-h))}L${P(pol(t-d,r+h))}`;
+        if(i%3===1){ const q=pol(t+step/2, r+(i%2?w/4:-w/4)); dots += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.3" fill="#111"/>`; }
+      }
+      s += `<path d="${hd}" stroke="${B}" stroke-width="1.4" fill="none"/>` + dots;
+      break; }
+    case 'skiisi':
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-width="2" stroke-dasharray="7 5"/>`; break;
+    case 'jattirepeama':
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="${R}" stroke="${B}" stroke-width="2.5"/>`;
+      if(a2-a1>8) s += `<path d="${arcD(r-w/2-9,a1+3,a2-3)}" fill="none" stroke="${B}" stroke-width="3" stroke-linecap="round"/>`;
+      break;
+    case 'dialyysi':
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="${R}" stroke="${B}" stroke-width="2"/>`; break;
+    case 'demarkaatio':
+      s += `<path d="${arcD(r,a1,a2)}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="16"/>`;
+      s += `<path d="${arcD(r,a1,a2)}" fill="none" stroke="#111" stroke-width="4.5" stroke-dasharray="0.1 9" stroke-linecap="round"/>`; break;
+    case 'laser': {
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="#fff" fill-opacity="0"/>`;
+      const rows=Math.max(1,Math.round(w/10));
+      for(let k=0;k<rows;k++){
+        const rr=r+(k-(rows-1)/2)*10, step=(12/rr)*180/Math.PI, off=(k%2)*step/2;
+        for(let t=a1+off; t<=a2+1e-6; t+=step){ const q=pol(t,rr); s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="3.2" fill="#3f3f46"/>`; }
+      }
+      break; }
+    case 'segmentti':
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="url(#hatch)" stroke="${C.gray}" stroke-width="2"/>`; break;
+    case 'cerclage':
+      s += `<path d="${circleD(r+w/2)} ${circleD(Math.max(2,r-w/2))}" fill="url(#hatch)" fill-rule="evenodd" stroke="${C.gray}" stroke-width="2"/>`; break;
+  }
+  return `<g data-id="${o.id}">${s}</g>`;
+}
+function pathMarkup(o){
+  const d=polyD(o.pts,o.closed);
+  return `<g data-id="${o.id}"><path d="${d}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="${Math.max(14,o.width+10)}" stroke-linecap="round"/>` +
+    `<path d="${d}" fill="${o.closed?o.color:'none'}" fill-opacity="0.3" stroke="${o.color}" stroke-width="${o.width}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+function textMarkup(o){
+  let s='';
+  const hasT = o.tx!=null;
+  if(hasT){
+    s += `<line x1="${f(o.tx)}" y1="${f(o.ty)}" x2="${f(o.x)}" y2="${f(o.y)}" stroke="${o.color}" stroke-width="1.8"/>`;
+    s += `<circle cx="${f(o.tx)}" cy="${f(o.ty)}" r="3.5" fill="${o.color}"/>`;
+  }
+  const anchor = hasT && o.x < o.tx ? 'end' : 'start';
+  const dx = hasT ? (anchor==='end' ? -5 : 5) : 0;
+  s += `<text x="${f(o.x+dx)}" y="${f(o.y)}" font-family="${FONT}" font-size="${o.size}" font-weight="600" fill="${o.color}" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="${anchor}" dominant-baseline="central">${esc(o.text)}</text>`;
+  return `<g data-id="${o.id}">${s}</g>`;
+}
+function legendSym(k){
+  if(STAMPS.includes(k) || k==='kryo') return `<g transform="scale(0.72)">${stampInner(k)}</g>`;
+  const B=C.blue, R=C.red;
+  switch(k){
+    case 'rd': return `<rect x="-14" y="-9" width="28" height="18" rx="3" fill="${B}" fill-opacity="0.2" stroke="${B}" stroke-width="2"/>`;
+    case 'lattice': return `<rect x="-15" y="-7" width="30" height="14" rx="7" fill="none" stroke="${B}" stroke-width="2"/><path d="M-9,-4L-3,4M-3,-4L-9,4M3,-4L9,4M9,-4L3,4" stroke="${B}" stroke-width="1.3"/><circle r="2" fill="#111"/>`;
+    case 'skiisi': return `<rect x="-15" y="-8" width="30" height="16" rx="8" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-width="2" stroke-dasharray="5 3"/>`;
+    case 'jattirepeama': case 'dialyysi': return `<rect x="-15" y="-6" width="30" height="12" rx="6" fill="${R}" stroke="${B}" stroke-width="2"/>`;
+    case 'demarkaatio': return `<path d="M-15,0L15,0" stroke="#111" stroke-width="4.5" stroke-dasharray="0.1 8" stroke-linecap="round"/>`;
+    case 'laser': return `<g fill="#3f3f46"><circle cx="-10" r="3.2"/><circle r="3.2"/><circle cx="10" r="3.2"/></g>`;
+    case 'segmentti': case 'cerclage': return `<rect x="-15" y="-7" width="30" height="14" fill="url(#hatch)" stroke="${C.gray}" stroke-width="2"/>`;
+  }
+  return '';
+}
+function legendMarkup(vis){
+  const used=new Set(vis.map(kindOf));
+  const items=LEGEND_ORDER.filter(k=>used.has(k));
+  if(!items.length) return '';
+  let s=`<line x1="20" y1="1098" x2="980" y2="1098" stroke="#e5e7eb" stroke-width="2"/>`;
+  items.slice(0,12).forEach((k,i)=>{
+    const col=i%4, row=Math.floor(i/4), x=30+col*240, y=1122+row*28;
+    s += `<g transform="translate(${x+16} ${y})">${legendSym(k)}</g><text x="${x+40}" y="${y}" font-family="${FONT}" font-size="17" fill="#374151" dominant-baseline="central">${NAMES[k]}</text>`;
+  });
+  return `<g pointer-events="none">${s}</g>`;
+}
+function selMarkup(o){
+  const OR='#f59e0b', hnd=(p,h)=>`<circle data-h="${h}" cx="${f(p[0])}" cy="${f(p[1])}" r="9" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:grab"/>`;
+  const dash=`fill="none" stroke="${OR}" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"`;
+  switch(o.type){
+    case 'stamp': return `<circle cx="${f(o.x)}" cy="${f(o.y)}" r="${f(26*o.s)}" ${dash}/>`;
+    case 'arc':
+      if(o.kind==='cerclage') return `<path d="${circleD(o.r+o.w/2+7)} ${circleD(Math.max(2,o.r-o.w/2-7))}" ${dash}/>`;
+      return `<path d="${bandD(o.r,o.w+14,o.a1,o.a2)}" ${dash}/>` + hnd(pol(o.a1,o.r),'a1') + hnd(pol(o.a2,o.r),'a2');
+    case 'rd': return o.pts.map((p,i)=>hnd(p,'v'+i)).join('');
+    case 'path': {
+      const xs=o.pts.map(p=>p[0]), ys=o.pts.map(p=>p[1]);
+      const x0=Math.min(...xs)-8, y0=Math.min(...ys)-8, x1=Math.max(...xs)+8, y1=Math.max(...ys)+8;
+      return `<rect x="${f(x0)}" y="${f(y0)}" width="${f(x1-x0)}" height="${f(y1-y0)}" ${dash}/>`; }
+    case 'text': {
+      const wdt=o.text.length*o.size*0.56+12, hasT=o.tx!=null, end=hasT&&o.x<o.tx;
+      const x0 = end ? o.x-5-wdt : o.x-6+(hasT?5:0);
+      let s=`<rect x="${f(x0)}" y="${f(o.y-o.size*0.75)}" width="${f(wdt)}" height="${f(o.size*1.5)}" ${dash}/>`;
+      if(hasT) s += hnd([o.tx,o.ty],'t');
+      return s; }
+  }
+  return '';
+}
+
+/* ---------- renderöinti ---------- */
+function visibleObjects(){ return state.objects.filter(o => view.plan || !PLAN.has(kindOf(o))); }
+function render(opts={}){
+  const exp=!!opts.export;
+  const vis=visibleObjects();
+  const rds=vis.filter(o=>o.type==='rd');
+  let s=`<defs>${DEFS}<clipPath id="fundusClip"><circle cx="${CX}" cy="${CY}" r="${R_ORA}"/></clipPath>` +
+        `<clipPath id="rdClip">${rds.map(o=>`<path d="${rdPathD(o)}"/>`).join('')}</clipPath></defs>`;
+  s += `<rect x="0" y="0" width="1000" height="1200" fill="#ffffff"/>`;
+  s += headerMarkup();
+  s += baseUnder();
+  s += `<g clip-path="url(#fundusClip)">` + rds.map(o=>`<path data-id="${o.id}" d="${rdPathD(o)}" fill="${C.blue}" fill-opacity="0.2" stroke="${C.blue}" stroke-width="2.5" stroke-linejoin="round"/>`).join('') + `</g>`;
+  s += `<g pointer-events="none">${vesselMarkup(false)}</g>`;
+  if(rds.length) s += `<g pointer-events="none" clip-path="url(#rdClip)"><g clip-path="url(#fundusClip)">${vesselMarkup(true)}</g></g>`;
+  s += baseOver();
+  for(const o of vis){
+    if(o.type==='arc') s += arcMarkup(o);
+  }
+  for(const o of vis){
+    if(o.type==='path') s += pathMarkup(o);
+    else if(o.type==='stamp') s += stampMarkup(o);
+  }
+  for(const o of vis) if(o.type==='text') s += textMarkup(o);
+  s += legendMarkup(vis);
+  if(!exp){
+    const so = selId && vis.find(o=>o.id===selId);
+    if(so) s += selMarkup(so);
+    s += previewMarkup();
+  }
+  svg.innerHTML = s;
+  if(!exp){ updateSummary(); updatePanels(); }
+}
+function previewMarkup(){
+  if(!drag) return '';
+  if(drag.mode==='draw'){
+    const d=polyD(drag.pts, false);
+    if(tool==='rdfree') return `<path d="${d}" fill="none" stroke="${C.blue}" stroke-width="3" stroke-dasharray="8 5" pointer-events="none"/>`;
+    const col=C[penColor];
+    return `<path d="${d}${tool==='area'?'Z':''}" fill="${tool==='area'?col:'none'}" fill-opacity="0.3" stroke="${col}" stroke-width="${penWidth}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+  }
+  if(drag.mode==='text' && drag.cur){
+    return `<line x1="${f(drag.t[0])}" y1="${f(drag.t[1])}" x2="${f(drag.cur[0])}" y2="${f(drag.cur[1])}" stroke="#111" stroke-width="1.8" stroke-dasharray="5 4" pointer-events="none"/>`;
+  }
+  return '';
+}
+
+/* ---------- tekstiyhteenveto ---------- */
+function rdExtent(o){
+  let qs=o.pts.map(p=>toPolar(p[0],p[1]));
+  let angs=qs.filter(q=>q.r>R_EQ-40).map(q=>q.a);
+  if(angs.length<2) angs=qs.map(q=>q.a);
+  angs.sort((a,b)=>a-b);
+  let maxGap=-1, gi=0;
+  for(let i=0;i<angs.length;i++){ const g=norm(angs[(i+1)%angs.length]-angs[i]) || (angs.length===1?360:0); if(g>maxGap){maxGap=g;gi=i;} }
+  if(maxGap<40) return null;
+  return [angs[(gi+1)%angs.length], angs[gi]];
+}
+function buildSummary(){
+  const h=state.header, lines=[];
+  lines.push(`${state.eye} (${state.eye==='OD'?'oikea':'vasen'} silmä), pohjapiirros ${fmtDate(h.date)}${h.title?' – '+h.title:''}`);
+  const vis=visibleObjects(), found=[];
+  for(const o of vis.filter(o=>o.type==='rd')){
+    if(o.total){ found.push('Totaaliablaatio, makula irti.'); continue; }
+    const ext=rdExtent(o), mac=pointInPoly(CX,CY,o.pts) ? 'makula irti' : 'makula kiinni';
+    found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
+  }
+  for(const o of vis.filter(o=>o.type==='stamp')){
+    const q=toPolar(o.x,o.y);
+    if(o.kind==='makulareika' && q.r<70){ found.push('Makulareikä.'); continue; }
+    found.push(q.r<60 ? `${NAMES[o.kind]} makula-alueella.` : `${NAMES[o.kind]} klo ${hourStr(q.a)}, ${zone(q.r)}.`);
+  }
+  for(const o of vis.filter(o=>o.type==='arc')){
+    if(o.kind==='cerclage'){ found.push('Cerclage.'); continue; }
+    const h1=hourStr(o.a1), h2=hourStr(o.a2), span = h1===h2 ? `klo ${h1}` : `klo ${h1}–${h2}`;
+    const z = ['lattice','skiisi','laser','segmentti'].includes(o.kind) ? `, ${zone(o.r)}` : '';
+    found.push(`${NAMES[o.kind]} ${span}${z}.`);
+  }
+  for(const o of vis.filter(o=>o.type==='text')) found.push(`Huom: ${o.text}`);
+  const extra=[]; if(h.macula && !found.some(t=>t.includes('makula'))) extra.push(`Makula ${h.macula}.`);
+  if(h.pvr) extra.push(`PVR ${h.pvr}.`); if(h.lens) extra.push(h.lens.charAt(0).toUpperCase()+h.lens.slice(1)+'.');
+  if(h.tamp) extra.push(`Tamponaatti: ${h.tamp}.`);
+  return lines.concat(found, extra.length?[extra.join(' ')]:[]).join('\n');
+}
+function updateSummary(){ $('summary').value = buildSummary(); }
+
+/* ---------- undo ---------- */
+function snapshot(){ return JSON.stringify({ eye:state.eye, objects:state.objects }); }
+function restore(s){
+  const d=JSON.parse(s); state.eye=d.eye; state.objects=d.objects;
+  seq = Math.max(seq, ...state.objects.map(o=>parseInt(String(o.id).slice(1))||0));
+  if(selId && !byId(selId)) selId=null;
+  updateEyeButtons(); render();
+}
+function pushUndo(snap){ undoStack.push(snap || snapshot()); if(undoStack.length>150) undoStack.shift(); redoStack.length=0; }
+function undo(){ if(!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo(){ if(!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+
+/* ---------- muokkaus ---------- */
+function normArc(o){ const k=Math.floor(o.a1/360)*360; o.a1-=k; o.a2-=k; if(o.a2-o.a1>359.9 && o.kind!=='cerclage') o.a2=o.a1+359; }
+function moveObj(o,orig,dx,dy,pp0,pp){
+  switch(o.type){
+    case 'stamp':
+      o.x=orig.x+dx; o.y=orig.y+dy;
+      if(o.autorot){ const q=toPolar(o.x,o.y); if(q.r>15) o.rot=q.a; }
+      break;
+    case 'arc':
+      if(o.kind==='cerclage'){ o.r=Math.max(40, orig.r+(pp.r-pp0.r)); break; }
+      { const da=dAng(pp0.a,pp.a); o.a1=orig.a1+da; o.a2=orig.a2+da; }
+      if(o.kind!=='dialyysi') o.r=Math.max(20, orig.r+(pp.r-pp0.r));
+      normArc(o); break;
+    case 'rd': case 'path':
+      o.pts=orig.pts.map(q=>[f(q[0]+dx), f(q[1]+dy)]); break;
+    case 'text':
+      o.x=orig.x+dx; o.y=orig.y+dy; break;
+  }
+}
+function mirrorObj(o){
+  const mx=x=>2*CX-x;
+  switch(o.type){
+    case 'stamp': o.x=mx(o.x); o.rot=-o.rot; break;
+    case 'arc': { const span=o.a2-o.a1; o.a1=norm(360-o.a2); o.a2=o.a1+span; break; }
+    case 'rd': case 'path': o.pts=o.pts.map(p=>[f(mx(p[0])),p[1]]); break;
+    case 'text': o.x=mx(o.x); if(o.tx!=null) o.tx=mx(o.tx); break;
+  }
+}
+function removeObj(id){ state.objects=state.objects.filter(o=>o.id!==id); if(selId===id) selId=null; }
+function delSelected(){ if(!selId) return; pushUndo(); removeObj(selId); render(); }
+function rotateSel(deg){ const o=byId(selId); if(!o||o.type!=='stamp') return; pushUndo(); o.rot=norm(o.rot+deg); o.autorot=false; render(); }
+function sizeSel(dir){
+  const o=byId(selId); if(!o) return; pushUndo();
+  if(o.type==='stamp') o.s=Math.min(4,Math.max(0.4,o.s*(dir>0?1.15:1/1.15)));
+  else if(o.type==='arc') o.w=Math.min(140,Math.max(4,o.w+dir*4));
+  else if(o.type==='text') o.size=Math.min(60,Math.max(12,o.size+dir*3));
+  else if(o.type==='path') o.width=Math.min(30,Math.max(1,o.width+dir));
+  render();
+}
+
+/* ---------- osoitin ---------- */
+function getPt(e){ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function updateReadout(p){
+  const q=toPolar(p.x,p.y);
+  $('readout').textContent = q.r<=R_ORA+30 ? (q.r<40 ? 'makula' : `klo ${hourStr(q.a)} · ${zone(q.r)}`) : '';
+}
+svg.addEventListener('pointerdown', e=>{
+  if(e.pointerType==='mouse' && e.button!==0) return;
+  e.preventDefault();
+  const p=getPt(e), tgt=e.target;
+  const hEl=tgt.closest ? tgt.closest('[data-h]') : null;
+  const oEl=tgt.closest ? tgt.closest('[data-id]') : null;
+  try{ svg.setPointerCapture(e.pointerId); }catch(_){}
+  const snap=snapshot();
+  if(tool==='select'){
+    if(hEl && selId){ drag={mode:'handle', h:hEl.dataset.h, id:selId, snap}; return; }
+    if(oEl){ selId=oEl.dataset.id; const o=byId(selId);
+      drag={mode:'move', id:selId, snap, p0:p, pp0:toPolar(p.x,p.y), orig:clone(o)}; render(); return; }
+    selId=null; render(); return;
+  }
+  if(tool==='erase'){ if(oEl){ pushUndo(snap); removeObj(oEl.dataset.id); render(); } return; }
+  if(tool.startsWith('stamp:')){
+    const k=tool.slice(6), q=toPolar(p.x,p.y);
+    const o={id:nid(), type:'stamp', kind:k, x:f(p.x), y:f(p.y), rot:q.r>15?f(q.a):0, s:1.2, autorot:true};
+    pushUndo(snap); state.objects.push(o); selId=o.id;
+    drag={mode:'move', id:o.id, snap:null, pushed:true, p0:p, pp0:q, orig:clone(o)}; render(); return;
+  }
+  if(tool.startsWith('arc:')){
+    const k=tool.slice(4), q=toPolar(p.x,p.y);
+    const o={id:nid(), type:'arc', kind:k, r:k==='dialyysi'?R_ORA-10:f(q.r), w:ARC_W[k], a1:q.a, a2:q.a+0.01};
+    pushUndo(snap); state.objects.push(o); selId=o.id;
+    drag={mode:'arcnew', id:o.id, start:q.a, prev:q.a, cum:0}; render(); return;
+  }
+  if(tool==='pen' || tool==='area' || tool==='rdfree'){ drag={mode:'draw', pts:[[p.x,p.y]], snap}; render(); return; }
+  if(tool==='text'){ drag={mode:'text', t:[p.x,p.y], snap}; return; }
+});
+svg.addEventListener('pointermove', e=>{
+  const p=getPt(e); updateReadout(p);
+  if(!drag) return;
+  e.preventDefault();
+  if(drag.mode==='move'){
+    const o=byId(drag.id); if(!o) return;
+    const dx=p.x-drag.p0.x, dy=p.y-drag.p0.y;
+    if(!drag.pushed){ if(Math.hypot(dx,dy)<2) return; pushUndo(drag.snap); drag.pushed=true; }
+    moveObj(o, drag.orig, dx, dy, drag.pp0, toPolar(p.x,p.y)); render();
+  } else if(drag.mode==='handle'){
+    const o=byId(drag.id); if(!o) return;
+    if(!drag.pushed){ pushUndo(drag.snap); drag.pushed=true; }
+    const h=drag.h, q=toPolar(p.x,p.y);
+    if(h==='a2'){ let span=norm(q.a-o.a1); if(span<3) span=3; o.a2=o.a1+span; }
+    else if(h==='a1'){ let span=norm(o.a2-q.a); if(span<3) span=3; o.a1=o.a2-span; normArc(o); }
+    else if(h==='t'){ o.tx=f(p.x); o.ty=f(p.y); }
+    else if(h[0]==='v'){ const i=+h.slice(1); if(o.pts[i]) o.pts[i]=[f(p.x),f(p.y)]; }
+    render();
+  } else if(drag.mode==='arcnew'){
+    const o=byId(drag.id), a=toPolar(p.x,p.y).a;
+    drag.cum+=dAng(drag.prev,a); drag.prev=a;
+    drag.cum=Math.max(-359,Math.min(359,drag.cum));
+    o.a1=drag.start+Math.min(0,drag.cum); o.a2=drag.start+Math.max(0,drag.cum); render();
+  } else if(drag.mode==='draw'){
+    const l=drag.pts[drag.pts.length-1];
+    if(Math.hypot(p.x-l[0],p.y-l[1])>=3){ drag.pts.push([p.x,p.y]); render(); }
+  } else if(drag.mode==='text'){ drag.cur=[p.x,p.y]; render(); }
+});
+function endPointer(e){
+  if(!drag) return;
+  const d=drag; drag=null;
+  if(d.mode==='arcnew'){
+    const o=byId(d.id);
+    if(o && o.a2-o.a1<6){ o.a1=d.start-15; o.a2=d.start+15; }
+    if(o) normArc(o); render();
+  } else if(d.mode==='draw'){
+    if(tool==='rdfree'){
+      const pts=simplify(d.pts,22);
+      if(pts.length>=4){ pushUndo(d.snap); const o={id:nid(), type:'rd', pts, total:false}; state.objects.push(o); selId=o.id; }
+      else toast('Piirrä ablaation raja pidempänä suljettuna käyränä.');
+    } else if(d.pts.length>=2){
+      pushUndo(d.snap);
+      state.objects.push({id:nid(), type:'path', pts:simplify(d.pts,2.5), color:C[penColor], width:penWidth, closed:tool==='area'});
+    }
+    render();
+  } else if(d.mode==='text'){
+    const up = e && e.clientX!=null ? getPt(e) : {x:d.t[0], y:d.t[1]};
+    const moved = Math.hypot(up.x-d.t[0], up.y-d.t[1]) > 12;
+    render();
+    setTimeout(()=>{
+      const txt=prompt('Kommentin teksti:');
+      if(!txt || !txt.trim()) return;
+      pushUndo(d.snap);
+      const o = moved ? {id:nid(), type:'text', x:f(up.x), y:f(up.y), tx:f(d.t[0]), ty:f(d.t[1]), text:txt.trim(), color:'#111111', size:22}
+                      : {id:nid(), type:'text', x:f(d.t[0]), y:f(d.t[1]), text:txt.trim(), color:'#111111', size:22};
+      state.objects.push(o); selId=o.id; render();
+    }, 0);
+  } else render();
+}
+svg.addEventListener('pointerup', endPointer);
+svg.addEventListener('pointercancel', endPointer);
+svg.addEventListener('pointerleave', ()=>{ if(!drag) $('readout').textContent=''; });
+
+/* ---------- mallit ---------- */
+function mirA(e,a1,a2){ if(e==='OD') return [a1,a2]; const n1=norm(360-a2); return [n1, n1+(a2-a1)]; }
+function hrs(h1,h2){ const a1=h1*30; let a2=h2*30; if(a2<=a1) a2+=360; return [a1,a2]; }
+function rdH(e,h1,h2,macOff,rPost=190){ const [a1,a2]=mirA(e,...hrs(h1,h2)); const r=makeRDpts(a1,a2,macOff,rPost); return {type:'rd', pts:r.pts, total:r.total}; }
+function stampH(e,k,h,r){ let a=h*30; if(e==='OS') a=norm(360-a); const [x,y]=pol(a,r); return {type:'stamp', kind:k, x:f(x), y:f(y), rot:a, s:1.2, autorot:true}; }
+function arcH(e,k,h1,h2,r,w){ const [a1,a2]=mirA(e,...hrs(h1,h2)); return {type:'arc', kind:k, r, w:w||ARC_W[k], a1, a2}; }
+const TEMPLATES = [
+  {id:'empty', name:'Tyhjä pohja', build:e=>({objects:[], header:{}})},
+  {id:'st_on', name:'Ylätemporaalinen ablaatio, makula kiinni', build:e=>({objects:[rdH(e,8,1,false), stampH(e,'hevosenkenka',11,330)], header:{macula:'kiinni'}})},
+  {id:'sup_off', name:'Ylä-ablaatio, makula irti', build:e=>({objects:[rdH(e,8,3,true), stampH(e,'hevosenkenka',11,330), stampH(e,'reika',1,385)], header:{macula:'irti'}})},
+  {id:'inf_on', name:'Ala-ablaatio + lattice, makula kiinni', build:e=>({objects:[rdH(e,4,8,false,210), arcH(e,'lattice',5,7,335), stampH(e,'reika',6.5,335)], header:{macula:'kiinni'}})},
+  {id:'total', name:'Totaaliablaatio + PVR', build:e=>({objects:[rdH(e,0,12,true), stampH(e,'hevosenkenka',11,330), stampH(e,'pvr',7,250)], header:{macula:'irti', pvr:'C'}})},
+  {id:'grt', name:'Jättirepeämä klo 9–1', build:e=>({objects:[rdH(e,7,3,true), arcH(e,'jattirepeama',9,1,372)], header:{macula:'irti'}})},
+  {id:'lattice', name:'Lattice + atrofinen reikä', build:e=>({objects:[arcH(e,'lattice',10,12,335), stampH(e,'reika',11,335)], header:{}})},
+  {id:'plan', name:'Cerclage + laser + kryo (suunnitelma)', build:e=>({objects:[{type:'arc', kind:'cerclage', r:345, w:18, a1:0, a2:360}, arcH(e,'laser',10,12,318,30), stampH(e,'kryo',11,345)], header:{}})},
+];
+const TPL_KEY='retinadraw.templates';
+function loadUserTpls(){ try{ return JSON.parse(localStorage.getItem(TPL_KEY)||'{}'); }catch(_){ return {}; } }
+function saveUserTpls(t){ try{ localStorage.setItem(TPL_KEY, JSON.stringify(t)); return true; }catch(_){ return false; } }
+function fillTplSelect(){
+  const sel=$('tplSelect'), user=loadUserTpls();
+  let h='<option value="">Mallit…</option><optgroup label="Valmiit mallit">' + TEMPLATES.map(t=>`<option value="b:${t.id}">${esc(t.name)}</option>`).join('') + '</optgroup>';
+  const names=Object.keys(user).sort();
+  if(names.length) h += '<optgroup label="Omat mallit">' + names.map(n=>`<option value="u:${esc(n)}">${esc(n)}</option>`).join('') + '</optgroup>';
+  sel.innerHTML=h;
+}
+function applyTemplate(val){
+  if(!val) return;
+  if(state.objects.length && !confirm('Korvataanko nykyinen piirros mallilla?')) return;
+  pushUndo();
+  let objs=[], hdr={};
+  if(val.startsWith('b:')){ const t=TEMPLATES.find(t=>t.id===val.slice(2)); const r=t.build(state.eye); objs=r.objects; hdr=r.header; }
+  else { const u=loadUserTpls()[val.slice(2)]; if(!u) return; state.eye=u.eye; objs=clone(u.objects); hdr=u.header||{}; updateEyeButtons(); }
+  state.objects=objs.map(o=>({...o, id:nid()}));
+  state.header.macula=hdr.macula||''; state.header.pvr=hdr.pvr||'';
+  selId=null; syncHeaderInputs(); render();
+}
+
+/* ---------- vienti ---------- */
+function exportSVGString(){
+  const keepSel=selId; selId=null; render({export:true});
+  const str=new XMLSerializer().serializeToString(svg);
+  selId=keepSel; render();
+  return str;
+}
+function pngBlob(){
+  const str=exportSVGString(), W=exportW, H=Math.round(W*1.2);
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas'); c.width=W; c.height=H;
+      const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ctx.drawImage(img,0,0,W,H);
+      c.toBlob(b=>b?res(b):rej(new Error('toBlob')), 'image/png');
+    };
+    img.onerror=()=>rej(new Error('svg load'));
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(str);
+  });
+}
+async function copyImage(){
+  try{
+    if(!navigator.clipboard || !window.ClipboardItem) throw new Error('Clipboard API ei käytettävissä');
+    try{ await navigator.clipboard.write([new ClipboardItem({'image/png': pngBlob()})]); }
+    catch(e1){ const b=await pngBlob(); await navigator.clipboard.write([new ClipboardItem({'image/png': b})]); }
+    toast('Kuva kopioitu – liitä merkintään (Ctrl+V)');
+  }catch(err){
+    console.warn(err);
+    toast('Kuvan kopiointi ei onnistunut tässä selaimessa. Käytä Lataa PNG.');
+  }
+}
+async function downloadPNG(){
+  try{
+    const b=await pngBlob(), a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download=`retinapiirros_${state.eye}_${state.header.date||todayISO()}.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }catch(err){ console.warn(err); toast('PNG:n luonti epäonnistui.'); }
+}
+async function copyText(){
+  const t=buildSummary();
+  try{ await navigator.clipboard.writeText(t); }
+  catch(_){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('Teksti kopioitu');
+}
+let toastT=null;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ---------- käyttöliittymä ---------- */
+function iconSvg(inner, vb='-20 -20 40 40'){ return `<svg viewBox="${vb}" width="22" height="22">${inner}</svg>`; }
+function buildToolButtons(){
+  $('stampTools').innerHTML = STAMPS.map(k=>`<button data-tool="stamp:${k}">${iconSvg(stampInner(k).replace(/url\(#hatch\)/g,'#e5e7eb'))}${NAMES[k]}</button>`).join('');
+  $('arcTools').innerHTML = ARCS.map(k=>`<button data-tool="arc:${k}">${iconSvg(legendSym(k),'-18 -18 36 36')}${NAMES[k]}</button>`).join('');
+  const plan = [
+    `<button id="cerclageBtn">${iconSvg(legendSym('cerclage').replace(/url\(#hatch\)/g,'#d1d5db'),'-18 -18 36 36')}Cerclage</button>`,
+    `<button data-tool="arc:segmentti">${iconSvg(legendSym('segmentti').replace(/url\(#hatch\)/g,'#d1d5db'),'-18 -18 36 36')}Segmentti</button>`,
+    `<button data-tool="arc:laser">${iconSvg(legendSym('laser'),'-18 -18 36 36')}Laser</button>`,
+    `<button data-tool="stamp:kryo">${iconSvg(stampInner('kryo'))}Kryo</button>`,
+  ];
+  $('planTools').innerHTML = plan.join('');
+  $('palette').innerHTML = PALETTE.map(([k,n,u])=>`<button class="swatch${k===penColor?' on':''}" data-color="${k}" title="${n}: ${u}" style="background:${C[k]}"></button>`).join('');
+  updateColorHint();
+}
+function updateColorHint(){ const p=PALETTE.find(x=>x[0]===penColor); $('colorHint').textContent = `${p[1]}: ${p[2]}`; }
+function setTool(t){
+  tool=t;
+  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on', b.dataset.tool===t));
+  svg.style.cursor = t==='select' ? 'default' : 'crosshair';
+  if(t!=='select'){ selId=null; render(); }
+}
+function updateEyeButtons(){ document.querySelectorAll('#eyeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.eye===state.eye)); }
+function setEye(eye){
+  if(eye===state.eye) return;
+  const snap=snapshot();
+  if(state.objects.length && confirm('Peilataanko piirretyt kohteet toiselle silmälle?\n\nOK = peilaa\nPeruuta = jätä paikalleen')) state.objects.forEach(mirrorObj);
+  pushUndo(snap); state.eye=eye; updateEyeButtons(); render();
+}
+function syncHeaderInputs(){
+  const h=state.header;
+  $('hTitle').value=h.title; $('hDate').value=h.date; $('hMacula').value=h.macula; $('hPvr').value=h.pvr; $('hLens').value=h.lens; $('hTamp').value=h.tamp;
+}
+function updatePanels(){
+  const o=selId && byId(selId), box=$('selBox');
+  $('undoBtn').disabled=!undoStack.length; $('redoBtn').disabled=!redoStack.length;
+  if(!o){ box.innerHTML='<span style="color:#6b7280">Ei valintaa. Valitse kohde Valitse/siirrä-työkalulla.</span>'; return; }
+  const isStamp=o.type==='stamp', canSize=o.type!=='rd';
+  let h=`<div class="name">${NAMES[kindOf(o)]||'Kohde'}</div><div class="btns">`;
+  if(isStamp) h+=`<button data-act="rotL">↺ 15°</button><button data-act="rotR">↻ 15°</button>`;
+  if(canSize) h+=`<button data-act="smaller">− ${o.type==='arc'?'kapeampi':'pienempi'}</button><button data-act="bigger">+ ${o.type==='arc'?'leveämpi':'isompi'}</button>`;
+  if(o.type==='text') h+=`<button data-act="edit">Muokkaa tekstiä</button>`;
+  h+=`<button data-act="del" style="color:#b91c1c">Poista</button></div>`;
+  if(o.type==='arc' && o.kind!=='cerclage') h+=`<p class="hint">Raahaa päätepisteitä muuttaaksesi pituutta.</p>`;
+  if(o.type==='rd') h+=`<p class="hint">Raahaa pisteitä muokataksesi rajaa.</p>`;
+  if(o.type==='path'||o.type==='text') h+=`<p class="hint">Vaihda väriä paletista.</p>`;
+  box.innerHTML=h;
+}
+function init(){
+  buildToolButtons(); fillTplSelect();
+  const hs=[]; for(let h=1;h<=12;h++) hs.push(`<option>${h}</option>`);
+  $('rdFrom').innerHTML=hs.join(''); $('rdTo').innerHTML=hs.join('');
+  $('rdFrom').value='9'; $('rdTo').value='1';
+  document.addEventListener('click', e=>{
+    const tb=e.target.closest('[data-tool]'); if(tb){ setTool(tb.dataset.tool); return; }
+    const sw=e.target.closest('[data-color]');
+    if(sw){ penColor=sw.dataset.color; document.querySelectorAll('.swatch').forEach(s=>s.classList.toggle('on', s===sw)); updateColorHint();
+      const o=selId&&byId(selId); if(o && (o.type==='path'||o.type==='text')){ pushUndo(); o.color=C[penColor]; render(); } return; }
+    const act=e.target.closest('[data-act]');
+    if(act){ const a=act.dataset.act;
+      if(a==='rotL') rotateSel(-15); else if(a==='rotR') rotateSel(15);
+      else if(a==='smaller') sizeSel(-1); else if(a==='bigger') sizeSel(1);
+      else if(a==='del') delSelected();
+      else if(a==='edit'){ const o=byId(selId); const t=prompt('Kommentin teksti:', o.text); if(t&&t.trim()){ pushUndo(); o.text=t.trim(); render(); } }
+      return; }
+    const eb=e.target.closest('[data-eye]'); if(eb){ setEye(eb.dataset.eye); return; }
+  });
+  $('cerclageBtn').addEventListener('click', ()=>{ pushUndo(); const o={id:nid(), type:'arc', kind:'cerclage', r:345, w:18, a1:0, a2:360}; state.objects.push(o); setTool('select'); selId=o.id; render(); });
+  $('rdAdd').addEventListener('click', ()=>{
+    const h1=+$('rdFrom').value, h2=+$('rdTo').value, off=$('rdMac').value==='off';
+    pushUndo(); const o={...rdH('OD',h1,h2,off), id:nid()};
+    state.objects.push(o); state.header.macula = off ? 'irti' : 'kiinni'; syncHeaderInputs();
+    setTool('select'); selId=o.id; render();
+  });
+  $('undoBtn').addEventListener('click', undo); $('redoBtn').addEventListener('click', redo);
+  $('clearBtn').addEventListener('click', ()=>{ if(state.objects.length && confirm('Tyhjennetäänkö piirros?')){ pushUndo(); state.objects=[]; selId=null; render(); } });
+  $('copyImgBtn').addEventListener('click', copyImage); $('copyImgBtn2').addEventListener('click', copyImage);
+  $('dlBtn').addEventListener('click', downloadPNG); $('copyTxtBtn').addEventListener('click', copyText);
+  $('expW').addEventListener('change', e=>exportW=+e.target.value);
+  $('penWidth').addEventListener('change', e=>penWidth=+e.target.value);
+  $('vClock').addEventListener('change', e=>{ view.clock=e.target.checked; render(); });
+  $('vPlan').addEventListener('change', e=>{ view.plan=e.target.checked; render(); });
+  $('tplSelect').addEventListener('change', e=>{ applyTemplate(e.target.value); e.target.value=''; });
+  const hmap={hTitle:'title', hDate:'date', hMacula:'macula', hPvr:'pvr', hLens:'lens', hTamp:'tamp'};
+  for(const [id,k] of Object.entries(hmap)) $(id).addEventListener('input', e=>{ state.header[k]=e.target.value; render(); });
+  $('saveTplBtn').addEventListener('click', ()=>{
+    if(!state.objects.length){ toast('Piirros on tyhjä.'); return; }
+    const n=prompt('Mallin nimi:'); if(!n||!n.trim()) return;
+    const t=loadUserTpls(); t[n.trim()]={eye:state.eye, objects:state.objects.map(({id,...r})=>r), header:{macula:state.header.macula, pvr:state.header.pvr}};
+    if(saveUserTpls(t)){ fillTplSelect(); toast('Malli tallennettu'); } else toast('Tallennus ei onnistunut tässä selaimessa.');
+  });
+  $('delTplBtn').addEventListener('click', ()=>{
+    const t=loadUserTpls(), names=Object.keys(t); if(!names.length){ toast('Ei omia malleja.'); return; }
+    const n=prompt('Poistettavan mallin nimi:\n\n'+names.join('\n')); if(!n||!t[n.trim()]) return;
+    delete t[n.trim()]; saveUserTpls(t); fillTplSelect(); toast('Malli poistettu');
+  });
+  document.addEventListener('keydown', e=>{
+    const tag=(document.activeElement||{}).tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
+    const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
+    if(mod && k==='z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if(mod && k==='y'){ e.preventDefault(); redo(); return; }
+    if(mod && k==='c' && !String(window.getSelection())){ e.preventDefault(); copyImage(); return; }
+    if((e.key==='Delete'||e.key==='Backspace') && selId){ e.preventDefault(); delSelected(); return; }
+    if(e.key==='Escape'){ selId=null; setTool('select'); render(); }
+  });
+  syncHeaderInputs(); render();
+}
+init();
+</script>
+</body>
+</html>

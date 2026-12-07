@@ -1,0 +1,55 @@
+# RetinaDraw – projektiohjeet
+
+Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva (esim. ablaatio ennen leikkausta). Kuva kopioidaan leikepöydän kautta PNG:nä Apotin (Epic) potilasmerkintään. Käyttäjä on vitreoretinaalikirurgi (HUS Silmäklinikka). Käyttöliittymän kieli on suomi.
+
+## Periaatteet (älä riko näitä)
+
+- **Yksi tiedosto:** koko sovellus on `index.html`, eli HTML, CSS ja JS samassa tiedostossa. Ei build-vaihetta, ei npm-riippuvuuksia eikä CDN-latauksia. Tiedoston pitää toimia suoraan avattuna (`file://`) ja intranet-palvelimelta.
+- **Ei verkkoliikennettä eikä palvelinta:** potilastieto ei saa poistua koneelta. Mitään ei lähetetä minnekään.
+- **Ei potilaan tunnisteita** kuvaan, tiedostonimiin eikä tallennettuihin malleihin. Piirroksia ei tallenneta automaattisesti. `localStorage` on käytössä vain käyttäjän omille malleille (`retinadraw.templates`), ja jokainen localStorage-kutsu on käärittävä try/catchiin.
+- **Kohdeselaimet:** Edge/Chrome HUS:n Windows-työasemilla (ensisijainen), Safari macOS:ssä, iPad + Apple Pencil (pointer events, `touch-action:none`).
+- **Vienti:** `navigator.clipboard.write` + `ClipboardItem('image/png')`. Varakeinona PNG-lataus. SVG muunnetaan canvasiin `XMLSerializer` + `Image` -reitillä, joten **kaikki SVG-tyylit tehdään attribuutteina, ei CSS-luokkina** (muuten ne katoavat viedystä kuvasta).
+
+## Koordinaatisto ja konventiot
+
+- SVG:n viewBox on `0 0 1000 1200`. Otsikkoalue on y 0–98, pohja on keskitetty pisteeseen (CX=500, CY=600) ja selite on y > 1098.
+- Säteet: `R_ORA=440`, `R_EQ=290` (ekvaattori), `R_ARC=150` (verisuonikaaret), papillan siirtymä `DISC_OFF=62`.
+- **Kulma `a`** = asteet myötäpäivään klo 12:sta (klo 3 = 90°). Apufunktiot: `pol(a,r)` → [x,y] ja `toPolar(x,y)` → {a,r}.
+- **Näkymä edestä** (kuten pohjakuvassa): OD:llä papilla on oikealla (nasaalisesti), OS:llä vasemmalla. Kellotunnit ovat samat molemmille silmille. Valmismallit peilataan OS:lle (`mirA`), jotta "ylätemporaalinen" pysyy anatomisesti oikein.
+- Leimojen paikallinen koordinaatisto: −y osoittaa kohti oraa. Sijoitettaessa `rot = a` (`autorot`), joten leima kääntyy automaattisesti. Käsin kääntäminen asettaa `autorot=false`.
+- Perinteiset värit: punainen = kiinni oleva verkkokalvo ja verenvuoto, sininen = irtauma ja repeämien reunat, musta = pigmentti, vihreä = lasiaissamentumat, keltainen = eksudaatit, ruskea = suonikalvo. Repeämät piirretään punaisella täytöllä ja sinisellä reunalla.
+
+## Tietomalli (`state.objects`)
+
+| type | kentät | huom |
+|---|---|---|
+| `rd` | `pts[[x,y]]`, `total` | Ablaatio. Suljettu Catmull-Rom-käyrä, joka leikataan ora-ympyrään. Suonet muuttuvat sinisiksi `#rdClip`-clipPathin avulla. |
+| `stamp` | `kind, x, y, rot, s, autorot` | Leimat: hevosenkenka, reika, operkuloitu, makulareika, verenvuoto, pigmentti, pvr, kryo |
+| `arc` | `kind, r, w, a1, a2` (a2>a1) | lattice, skiisi, jattirepeama, dialyysi, demarkaatio, laser, segmentti, cerclage (0–360) |
+| `path` | `pts, color, width, closed` | Vapaa kynä tai täyttöalue |
+| `text` | `x, y, tx?, ty?, text, color, size` | Kommentti, jossa valinnainen viiva kohteeseen |
+
+Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
+`render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
+
+## Toteutettu (v0.1, prototyyppi)
+
+OD/OS (peilaus kysytään), kehät, ora serrata, kellotunnit, papilla, suonirungot, ablaatiotyökalu (kellotunnit + makula kiinni/irti) ja vapaa ablaation raja, muokattavat rajapisteet, 7 löydösleimaa, 5 kaarityökalua, suunnitelmakerros, kynä, täyttöalue, kumi, kommentit nuolella, paletti konventioselitteineen, otsikkokentät (makula, PVR, linssi, tamponaatti), automaattinen selite, tekstiyhteenveto, 8 valmismallia ja omat mallit, kumoa/tee uudelleen, kuvan kopiointi leikepöydälle, PNG-lataus. Pikanäppäimet: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Delete, Esc ja Ctrl/Cmd+C (kopioi kuvan, jos tekstiä ei ole valittuna).
+
+## Kehitysjono (ehdotukset, prioriteettijärjestys avoin)
+
+1. **Testaa Apotissa:** liittyykö kuva merkintäeditoriin Ctrl+V:llä HUS:n Edgessä? Jos ei, selvitä varareitti (media-liite tai muu).
+2. Indirektin oftalmoskopian käänteinen näkymä kytkimenä (piirros käännetään 180°, tekstit pysyvät pystyssä).
+3. Lincoffin säännöt: ablaation muodon perusteella vihjeenä näytettävä todennäköinen primaarirepeämän sijainti.
+4. Lisää leimoja: snail track, choroidean irtauma, subretinaaliset juosteet, lasiaisverenvuoto, tamponaattikupla.
+5. Moninkertainen valinta, kopioi/liitä objekteja, objektin monistus.
+6. Kosketuskäytön hionta iPadilla (isommat kahvat, kahden sormen zoom?).
+7. Kommenteille monirivinen teksti ja oma syöttödialogi `prompt()`-ikkunan tilalle.
+8. Intranet-julkaisu (HTTPS-osoite parantaa leikepöydän toimivuutta).
+
+## Työtapa
+
+- Projektia ei ole vielä alustettu gitiin. Aja ensimmäisenä `git init` ja tee alkucommit nykyisestä tilasta.
+- Testaa muutokset avaamalla `index.html` selaimessa. Tarkista selaimen konsoli ja varmista, että viety PNG näyttää samalta kuin ruudun piirros.
+- Pidä koodi yhdessä tiedostossa ja jäsenneltynä (`/* ---------- osio ---------- */`). Jos tiedosto kasvaa hankalaksi, ehdota käyttäjälle jakoa ennen kuin teet sen. Jako vaatisi yksinkertaisen build-skriptin, joka kokoaa lopuksi yhden HTML-tiedoston.
+- Viestit ja käyttöliittymätekstit ovat suomeksi.
