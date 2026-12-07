@@ -13,7 +13,8 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 ## Koordinaatisto ja konventiot
 
 - SVG:n viewBox on `0 0 1000 1200`. Otsikkoalue on y 0–98, pohja on keskitetty pisteeseen (CX=500, CY=600) ja selite on y > 1098.
-- Säteet: `R_ORA=440`, `R_EQ=290` (ekvaattori), `R_ARC=150` (verisuonikaaret), papillan siirtymä `DISC_OFF=62`.
+- **Mittakaava (v0.2):** atsimutaalinen ekvidistanttiprojektio foveasta, `MM = R_ORA/25` ≈ 15,8 yksikköä/mm verkkokalvon pintaa pitkin (silmä Ø 24 mm). Säteet: `R_ORA=396` (≈25 mm), `R_EQ=298` (≈18,8 mm), `R_PP=455` (pars planan etureuna ≈28,7 mm), `R_MAC=44` (makula 2,75 mm). Papilla 1,8 × 1,9 mm, keskipiste 4,4 mm nasaalisesti ja 0,4 mm foveaa ylempänä (`DISC_X`, `DISC_Y`).
+- Verisuonet määritellään millimetreinä (`VESSELS_SUP`, peilataan alakaareksi) ja piirretään kapenevina täytettyinä polkuina (`taperD`): laskimo ≈0,15 mm papillalla, valtimo ≈0,7 × laskimo. Valtimo kulkee laskimon vieressä ja risteää sen kanssa (`wobble`).
 - **Kulma `a`** = asteet myötäpäivään klo 12:sta (klo 3 = 90°). Apufunktiot: `pol(a,r)` → [x,y] ja `toPolar(x,y)` → {a,r}.
 - **Näkymä edestä** (kuten pohjakuvassa): OD:llä papilla on oikealla (nasaalisesti), OS:llä vasemmalla. Kellotunnit ovat samat molemmille silmille. Valmismallit peilataan OS:lle (`mirA`), jotta "ylätemporaalinen" pysyy anatomisesti oikein.
 - Leimojen paikallinen koordinaatisto: −y osoittaa kohti oraa. Sijoitettaessa `rot = a` (`autorot`), joten leima kääntyy automaattisesti. Käsin kääntäminen asettaa `autorot=false`.
@@ -32,6 +33,13 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.2)
+
+- Anatomisesti johdonmukainen mittakaava (ks. yllä), ohuemmat ja kapenevat verisuonet, kolmas kehä (pars plana) kuten perinteisessä piirroskaaviossa, nasaalisesti hammastettu ora, vorteksilaskimot maamerkkeinä (kytkettävissä).
+- Applen tyylinen käyttöliittymä: kuvakeruudukot, kontekstuaalinen vihjepalkki piirroksen alla, ablaation kellotaulu (vedä tunneista), mallivalikko pienoiskuvineen, ⋯-valikko (PNG, teksti, kuvan leveys, oma malli, tyhjennys).
+- `prompt()`/`confirm()` korvattu omalla dialogilla `ask()`. Pikanäppäimet V, P, A, E, T työkaluille.
+- **Huom:** SVG-attribuutteihin ei saa tulla lainausmerkkejä (esim. `FONT`-vakiossa vain yksinkertaiset lainausmerkit), muuten vienti rikkoutuu.
+
 ## Toteutettu (v0.1, prototyyppi)
 
 OD/OS (peilaus kysytään), kehät, ora serrata, kellotunnit, papilla, suonirungot, ablaatiotyökalu (kellotunnit + makula kiinni/irti) ja vapaa ablaation raja, muokattavat rajapisteet, 7 löydösleimaa, 5 kaarityökalua, suunnitelmakerros, kynä, täyttöalue, kumi, kommentit nuolella, paletti konventioselitteineen, otsikkokentät (makula, PVR, linssi, tamponaatti), automaattinen selite, tekstiyhteenveto, 8 valmismallia ja omat mallit, kumoa/tee uudelleen, kuvan kopiointi leikepöydälle, PNG-lataus. Pikanäppäimet: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Delete, Esc ja Ctrl/Cmd+C (kopioi kuvan, jos tekstiä ei ole valittuna).
@@ -44,12 +52,12 @@ OD/OS (peilaus kysytään), kehät, ora serrata, kellotunnit, papilla, suonirung
 4. Lisää leimoja: snail track, choroidean irtauma, subretinaaliset juosteet, lasiaisverenvuoto, tamponaattikupla.
 5. Moninkertainen valinta, kopioi/liitä objekteja, objektin monistus.
 6. Kosketuskäytön hionta iPadilla (isommat kahvat, kahden sormen zoom?).
-7. Kommenteille monirivinen teksti ja oma syöttödialogi `prompt()`-ikkunan tilalle.
+7. Kommenteille monirivinen teksti.
 8. Intranet-julkaisu (HTTPS-osoite parantaa leikepöydän toimivuutta).
 
 ## Työtapa
 
-- Projektia ei ole vielä alustettu gitiin. Aja ensimmäisenä `git init` ja tee alkucommit nykyisestä tilasta.
+- Repo: github.com/aaltonenpetri/retinadraw (yksityinen).
 - Testaa muutokset avaamalla `index.html` selaimessa. Tarkista selaimen konsoli ja varmista, että viety PNG näyttää samalta kuin ruudun piirros.
 - Pidä koodi yhdessä tiedostossa ja jäsenneltynä (`/* ---------- osio ---------- */`). Jos tiedosto kasvaa hankalaksi, ehdota käyttäjälle jakoa ennen kuin teet sen. Jako vaatisi yksinkertaisen build-skriptin, joka kokoaa lopuksi yhden HTML-tiedoston.
 - Viestit ja käyttöliittymätekstit ovat suomeksi.
