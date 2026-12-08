@@ -33,6 +33,13 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.6)
+
+- Bulloottinen ablaatio laajakulmakuvien mukaan (`bullGeom`, `bullLobes`): takaraja roikkuu 1–4 kuperana lohkona kohti takanapaa (pituus kaarta pitkin / 230), lohkojen väliin jää laaksopoimu, joka kulkee pussin sisään ja kaartuu kohti oraa. Reunan sisäpuolella kirkas heijaste (`filter#glow`), reunan alla varjo, maitomainen läpikuultamaton verkkokalvo. Lohkottu polku on `rdPathD`:n palauttama, joten täyttö, clipit ja maskit seuraavat sitä. Pussin suonet taipuvat lohkojen mukana (`bullWarp`, vaimennettu papillan kohdalla), ja kiinni olevan verkkokalvon suonet peitetään pussin alta (`#bullMask`).
+- Plombit oletuksena leveämpiä (`ARC_W`: cerclage 40, segmentti 80, radiaalinen 70 × 170). Pikatyökalurivillä suuntavalinta "Sirkulaarinen | Radiaalinen".
+- Harjanteella voimakkaampi kontrasti, valkoinen harjaviiva ja varjo takareunassa. Indentaation suurennos `BULGE` (`buckleBulge`): leimat harjanteen päällä venyvät poikkisuunnassa (1 + k·cos πu) ja hieman pituussuunnassa (paikka ja kahvat pysyvät ennallaan). Kynän vedot ja alueet taipuvat samoin kuin suonet (`bulgePts` → `WARP`).
+- Subretinaalijuoste poistettu paletista (piirretään käsin); vanhat mallit renderöityvät edelleen.
+
 ## Toteutettu (v0.5)
 
 - Plombit: leveys enintään 220 (kahva myös cerclagessa), radiaalinen plombi (`o.radial`, `o.len`; työkalu "Radiaalinen" tai pikatyökalurivin kytkin `toggleRadial`). Radiaalisessa a1/a2 = keskikulma ± 0,5°.
