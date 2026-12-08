@@ -201,6 +201,10 @@
     <button data-eye="OD" class="on">OD<small>oikea</small></button>
     <button data-eye="OS">OS<small>vasen</small></button>
   </div>
+  <div class="seg" id="viewSeg" title="Kaavio: perinteinen piirros. Realistinen: irtauman pussit nesteen kulkeutumisen mukaan, plombien harjanteet ja pullistus.">
+    <button data-view="schem" class="on">Kaavio</button>
+    <button data-view="real">Realistinen</button>
+  </div>
   <button class="ibtn" id="tplBtn" data-menu="tplMenu"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg><span class="lbl">Mallit</span><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--tertiary)"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="vsep"></div>
   <button class="ibtn" id="undoBtn" title="Kumoa (⌘/Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5"/><path d="M4 10h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -353,7 +357,8 @@ const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','v
 
 /* ---------- tila ---------- */
 const state = { eye:'OD', header:{ title:'', date:todayISO(), macula:'', pvr:'', lens:'', tamp:'' }, objects:[] };
-const view = { clock:true, plan:true, vortex:true };
+const view = { clock:true, plan:true, vortex:true, real:false };   // real: realistinen näkymä (pussit, harjanteet, pullistus)
+function isBull(o){ return view.real && !!o.bull; }
 let tool = 'select', penColor = 'red', penWidth = 3, exportW = 800;
 let selId = null, seq = 0, drag = null;
 const rdSel = { h1:9, h2:1, macOff:false };
@@ -488,7 +493,7 @@ function makeRDpts(a1,a2,macOff,rPost){
   }
   return { total:false, pts:pts.map(p=>[f(p[0]),f(p[1])]) };
 }
-function rdPathD(o){ return o.total ? circleD(R_ORA+40) : o.bull ? polyD(bullGeom(o).pts,true) : crPath(o.pts,true); }
+function rdPathD(o){ return o.total ? circleD(R_ORA+40) : isBull(o) ? polyD(bullGeom(o).pts,true) : crPath(o.pts,true); }
 
 /* ---------- pohjan piirto ---------- */
 /* Verisuonipuu millimetreinä foveasta (OD): x nasaalisesti (+), y ylöspäin (+).
@@ -914,8 +919,29 @@ function foldPair(z,op){
    kuperina lohkoina kohti takanapaa, lohkojen väliin jää laaksopoimu, reunan sisäpuolella
    kulkee kirkas heijaste ja reunan alle jää varjo. Irronnut verkkokalvo on maitomainen. */
 const BG_CACHE = new Map();
+/* repeämät irtauman sisällä (kulma oralla) */
+function breaksIn(o){
+  const out=[];
+  for(const b of state.objects){
+    if(b.type==='stamp' && ['hevosenkenka','reika','operkuloitu'].includes(b.kind) && pointInPoly(b.x,b.y,o.pts)) out.push(Math.round(toPolar(b.x,b.y).a));
+    if(b.type==='arc' && ['jattirepeama','dialyysi'].includes(b.kind)){ const m=(b.a1+b.a2)/2; if(pointInPoly(...pol(m,b.r),o.pts)) out.push(Math.round(norm(m))); }
+  }
+  return out;
+}
+/* nesteen määrä pussissa (Lincoff): yläosan irtaumassa neste valuu alas ja pussi roikkuu takarajalla;
+   yläosan repeämä pitää pussin täynnä. Alaosan irtauma ja alhaalla oleva repeämä → matala irtauma.
+   Repeämän meridiaanilla pussi on hieman korkein. */
+function fluidHeight(o){
+  const br=breaksIn(o), up=a=>(1+Math.cos(rad(a)))/2, e=rdExtent(o);
+  let mid=0; if(e){ let a1=e[0], a2=e[1]; if(a2<a1) a2+=360; mid=(a1+a2)/2; }
+  const sup=e ? Math.max(0.15, up(mid)) : 0.8;
+  const bs=br.length ? Math.max(...br.map(up)) : 0.7;
+  return p=>{ const a=toPolar(p[0],p[1]).a;
+    const near=br.length ? Math.max(...br.map(b=>(1+Math.cos(rad(dAng(a,b))))/2)) : 0.5;
+    return Math.max(0.12, sup*(0.3+0.7*bs)*(0.75+0.5*near)); };
+}
 function bullGeom(o){
-  const key=o.id+':'+JSON.stringify(o.pts);
+  const key=o.id+':'+JSON.stringify(o.pts)+':'+JSON.stringify(breaksIn(o));
   if(BG_CACHE.has(key)) return BG_CACHE.get(key);
   const dense=rdDense(o), post=p=>toPolar(p[0],p[1]).r < R_ORA-6;
   const empty={pts:dense, run:[], lobes:[], notches:[], warp:p=>p};
@@ -931,7 +957,8 @@ function bullGeom(o){
   for(let i=1;i<run.length;i++) cum.push(cum[i-1]+Math.hypot(run[i][0]-run[i-1][0],run[i][1]-run[i-1][1]));
   const L=cum[cum.length-1], n=Math.max(1,Math.min(4,Math.round(L/230))), A=Math.min(44, L/n*0.2);
   const sg=inwardSign(dense), nrm=offsetPts(run,-sg).map((q,i)=>[q[0]-run[i][0], q[1]-run[i][1]]);   // ulospäin
-  const amt=cum.map(c=>{ const u=(c/L*n)%1; return A*Math.pow(Math.sin(Math.PI*u),0.6)*Math.min(1,c/40,(L-c)/40); });
+  const fh=fluidHeight(o);
+  const amt=cum.map((c,i)=>{ const u=(c/L*n)%1; return A*fh(run[i])*Math.pow(Math.sin(Math.PI*u),0.6)*Math.min(1,c/40,(L-c)/40); });
   const newRun=run.map((p,i)=>[p[0]+nrm[i][0]*amt[i], p[1]+nrm[i][1]*amt[i]]);
   const pts=rot.slice(0,best[0]).concat(newRun, rot.slice(best[1]));
   const at=t=>{ let i=cum.findIndex(c=>c>=t*L); if(i<0) i=run.length-1; return i; };
@@ -986,10 +1013,10 @@ function bullLobes(o){
 
 function rdDefs(rds){
   const all=rds.map(o=>`<path d="${rdPathD(o)}"/>`).join('');
-  const bull=rds.filter(o=>o.bull).map(o=>`<path d="${rdPathD(o)}"/>`).join('');
-  const per=rds.filter(o=>o.bull).map(o=>`<clipPath id="rdc_${o.id}"><path d="${rdPathD(o)}"/></clipPath>` +
+  const bull=rds.filter(o=>isBull(o)).map(o=>`<path d="${rdPathD(o)}"/>`).join('');
+  const per=rds.filter(o=>isBull(o)).map(o=>`<clipPath id="rdc_${o.id}"><path d="${rdPathD(o)}"/></clipPath>` +
     `<mask id="rdm_${o.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.filter(x=>x!==o).map(x=>`<path d="${rdPathD(x)}" fill="#000"/>`).join('')}</mask>`).join('');
-  const domes=rds.filter(o=>o.bull).map(o=>{ const d=rdDome(o);
+  const domes=rds.filter(o=>isBull(o)).map(o=>{ const d=rdDome(o);
     return `<radialGradient id="dome_${o.id}" gradientUnits="userSpaceOnUse" cx="${f(d.cx)}" cy="${f(d.cy)}" r="${f(d.r)}" fx="${f(d.cx-d.r*0.15)}" fy="${f(d.cy-d.r*0.2)}">` +
       `<stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="0.42" stop-color="#ffffff" stop-opacity="0.08"/>` +
       `<stop offset="0.78" stop-color="#1e3a8a" stop-opacity="0.12"/><stop offset="1" stop-color="#1e3a8a" stop-opacity="0.3"/></radialGradient>`; }).join('');
@@ -997,7 +1024,7 @@ function rdDefs(rds){
     `<mask id="rdOutMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.map(o=>`<path d="${rdPathD(o)}" fill="#000"/>`).join('')}</mask>` +
     `<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>` +
     `<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>` +
-    `<mask id="bullMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.filter(o=>o.bull).map(o=>`<path d="${rdPathD(o)}" fill="#000"/>`).join('')}</mask>` +
+    `<mask id="bullMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1200"><rect width="1000" height="1200" fill="#fff"/>${rds.filter(o=>isBull(o)).map(o=>`<path d="${rdPathD(o)}" fill="#000"/>`).join('')}</mask>` +
     `<filter id="lift" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="2.2" dy="3" stdDeviation="1.6" flood-color="#0b1f5c" flood-opacity="0.35"/></filter>`;
 }
 function rdLayer(rds){
@@ -1006,7 +1033,7 @@ function rdLayer(rds){
   let s=`<g clip-path="url(#fundusClip)" pointer-events="none">`;
   s += `<path d="${union}" fill="${C.blue}" fill-opacity="0.15"/>`;
   // bulloottinen: sisäreunan varjo (koholla oleva verkkokalvo) ja kiiltävä harjanne
-  for(const o of rds.filter(o=>o.bull)){
+  for(const o of rds.filter(o=>isBull(o))){
     const others=rds.filter(x=>x!==o);
     s += `<g clip-path="url(#rdc_${o.id})"${others.length?` mask="url(#rdm_${o.id})"`:''}>`;
     if(o.total) s += `<circle cx="${CX}" cy="${CY}" r="${R_ORA}" fill="none" stroke="#1e3a8a" stroke-opacity="0.22" stroke-width="40" filter="url(#soft)"/>`;
@@ -1015,7 +1042,7 @@ function rdLayer(rds){
     s += bullLobes(o) + `</g>`;
   }
   // koholla oleva verkkokalvo luo varjon takarajan ulkopuolelle
-  const shadows=rds.filter(o=>o.bull && !o.total).map(o=>[bullGeom(o).run].filter(r=>r.length>3).map(run=>
+  const shadows=rds.filter(o=>isBull(o) && !o.total).map(o=>[bullGeom(o).run].filter(r=>r.length>3).map(run=>
     `<path d="${polyD(run.map(p=>{ const q=toPolar(p[0],p[1]); return pol(q.a,q.r-9); }),false)}" fill="none" stroke="#0b1f5c" stroke-opacity="0.34" stroke-width="18" stroke-linecap="round" filter="url(#soft)"/>`).join('')).join('');
   if(shadows) s += `<g mask="url(#rdOutMask)">${shadows}</g>`;
   // yhdistetty ääriviiva: sisäpuoliset rajat peitetään maskilla, joten päällekkäisyys ei näy
@@ -1049,6 +1076,12 @@ function buckleGrad(o){
   return `<radialGradient id="bg_${o.id}" gradientUnits="userSpaceOnUse" cx="${CX}" cy="${CY}" r="${Rg}">` + ridgeStops(r0/Rg,r1/Rg,o.w,pad,st) + `</radialGradient>`;
 }
 function buckleMarkup(o){
+  if(!view.real){   // kaavio: tasainen nauha
+    const st=`fill="#b89f80" fill-opacity="0.35" stroke="#6b5a48" stroke-width="1.4"`;
+    if(isRadial(o)) return `<g data-id="${o.id}"><path d="${polyD(radialPts(o,0),true)}" ${st}/></g>`;
+    if(o.kind==='cerclage') return `<g data-id="${o.id}"><path d="${circleD(o.r+o.w/2)} ${circleD(Math.max(2,o.r-o.w/2))}" fill-rule="evenodd" ${st}/></g>`;
+    return `<g data-id="${o.id}"><path d="${bandD(o.r,o.w,o.a1,o.a2)}" ${st}/></g>`;
+  }
   const {r,w,a1,a2}=o, full=o.kind==='cerclage', pad=14, ln=`stroke="#1d1d1f" stroke-opacity="0.55" stroke-width="1.2" fill="none"`;
   if(isRadial(o)){ const ac=radAc(o), crest=[]; for(let i=0;i<=12;i++){ const rr=Math.max(22,o.r-o.len/2+6)+(o.len-12)*i/12; crest.push(pol(ac-o.w*0.08/rr*180/Math.PI,rr)); }
     return `<g data-id="${o.id}"><path d="${polyD(radialPts(o,pad),true)}" fill="url(#bg_${o.id})"/><path d="${polyD(crest,false)}" stroke="#ffffff" stroke-opacity="0.8" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="${polyD(radialPts(o,0),true)}" ${ln}/></g>`; }
@@ -1119,16 +1152,18 @@ function render(opts={}){
   const vis=visibleObjects();
   const rds=vis.filter(o=>o.type==='rd');
   const bks=vis.filter(o=>o.type==='arc' && (o.kind==='cerclage'||o.kind==='segmentti'));
-  WARP=buckleWarp(bks); BULGE=buckleBulge(bks);
+  WARP=view.real?buckleWarp(bks):(p=>p); BULGE=view.real?buckleBulge(bks):null;
   let s=`<defs>${DEFS}<clipPath id="fundusClip"><circle cx="${CX}" cy="${CY}" r="${R_ORA}"/></clipPath>` +
-        rdDefs(rds) + bks.map(buckleGrad).join('') + `</defs>`;
+        rdDefs(rds) + (view.real?bks.map(buckleGrad).join(''):'') + `</defs>`;
   s += `<rect x="0" y="0" width="1000" height="1200" fill="#ffffff"/>`;
   s += headerMarkup();
   s += baseUnder();
-  s += `<g clip-path="url(#fundusClip)">${bks.map(buckleMarkup).join('')}</g>`;
+  const bkm=`<g clip-path="url(#fundusClip)">${bks.map(buckleMarkup).join('')}</g>`;
+  if(view.real) s += bkm;
   s += rdLayer(rds);
+  if(!view.real) s += bkm;
   s += discMarkup();
-  const bulls=rds.filter(o=>o.bull), bm=bulls.length?' mask="url(#bullMask)"':'';
+  const bulls=rds.filter(o=>isBull(o)), bm=bulls.length?' mask="url(#bullMask)"':'';
   s += `<g pointer-events="none" clip-path="url(#fundusClip)"${bm}>${vesselMarkup(false)}</g>`;
   if(rds.length) s += `<g pointer-events="none" clip-path="url(#rdClip)"><g clip-path="url(#fundusClip)"${bm}>${vesselMarkup(true)}</g></g>`;
   if(bulls.length) s += `<g pointer-events="none" clip-path="url(#rdBullClip)"><g clip-path="url(#fundusClip)" filter="url(#lift)">${vesselMarkup(true, bullWarp(bulls))}</g></g>`;
@@ -1630,7 +1665,7 @@ function positionFloat(o){
   if(o.type==='arc' && o.kind==='segmentti'){ const on='background:rgba(255,255,255,.22);font-weight:600', off='opacity:.7';
     h += `<button data-act="${o.radial?'radial':''}" title="Kehän suuntainen plombi" style="${o.radial?off:on}">Sirkulaarinen</button>` +
          `<button data-act="${o.radial?'':'radial'}" title="Säteen suuntainen plombi" style="${o.radial?on:off}">Radiaalinen</button><i></i>`; }
-  if(o.type==='rd') h += `<button data-act="bull" title="Näytä irtauma koholla olevana: varjostus ja poimut" style="${o.bull?'background:rgba(255,255,255,.2)':''}">${o.bull?'✓ ':''}Bulloottinen</button><i></i>`;
+  if(o.type==='rd' && view.real) h += `<button data-act="bull" title="Näytä irtauma koholla olevana: varjostus ja poimut" style="${o.bull?'background:rgba(255,255,255,.2)':''}">${o.bull?'✓ ':''}Bulloottinen</button><i></i>`;
   if(o.type==='text') h += `<button data-act="edit" title="Muokkaa tekstiä">Muokkaa</button>`;
   if(o.type!=='rd' && o.type!=='text') h += fb('dup','dup','Monista (⌘/Ctrl+D)');
   h += fb('del','del','Poista (Delete)');
@@ -1820,6 +1855,8 @@ function init(){
       else if(a==='edit'){ const o=byId(selId); ask({title:'Muokkaa kommenttia', input:o.text, okText:'Tallenna'}).then(t=>{ if(typeof t==='string'&&t.trim()){ pushUndo(); o.text=t.trim(); render(); } }); }
       return; }
     const eb=e.target.closest('[data-eye]'); if(eb){ setEye(eb.dataset.eye); return; }
+    const vb=e.target.closest('[data-view]'); if(vb){ view.real = vb.dataset.view==='real';
+      document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on', b===vb)); render(); return; }
     const mac=e.target.closest('[data-mac]');
     if(mac){ rdSel.macOff = mac.dataset.mac==='off';
       document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', b===mac)); dialRender(); return; }

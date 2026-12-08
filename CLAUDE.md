@@ -33,6 +33,11 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.7)
+
+- Näkymäkytkin yläpalkissa "Kaavio | Realistinen" (`view.real`, oletus Kaavio, ei tallennu). Kaavio on perinteinen piirros: tasainen ablaatio, plombit läpikuultavina nauhoina irtauman päällä, ei suonten taipumista eikä pullistusta. Realistinen näyttää v0.6:n pussit, harjanteet ja pullistuksen. Vienti noudattaa valittua näkymää. "Bulloottinen"-kytkin näkyy vain realistisessa näkymässä (`isBull(o)` = `view.real && o.bull`).
+- Pussin korkeus nesteen kulkeutumisen mukaan (`fluidHeight`, Lincoff): yläosan irtauma ja yläosan repeämä → syvät lohkot, alaosan repeämä tai alaosan irtauma → matala. Repeämän meridiaanilla pussi on korkein. Repeämät haetaan irtauman sisältä (`breaksIn`: hevosenkenkä, reikä, operkuloitu, jättirepeämä, dialyysi).
+
 ## Toteutettu (v0.6)
 
 - Bulloottinen ablaatio laajakulmakuvien mukaan (`bullGeom`, `bullLobes`): takaraja roikkuu 1–4 kuperana lohkona kohti takanapaa (pituus kaarta pitkin / 230), lohkojen väliin jää laaksopoimu, joka kulkee pussin sisään ja kaartuu kohti oraa. Reunan sisäpuolella kirkas heijaste (`filter#glow`), reunan alla varjo, maitomainen läpikuultamaton verkkokalvo. Lohkottu polku on `rdPathD`:n palauttama, joten täyttö, clipit ja maskit seuraavat sitä. Pussin suonet taipuvat lohkojen mukana (`bullWarp`, vaimennettu papillan kohdalla), ja kiinni olevan verkkokalvon suonet peitetään pussin alta (`#bullMask`).
