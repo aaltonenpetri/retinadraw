@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.9)
+
+- Takaraja kaartuu aina irtaumasta poispäin (kupera): kärki pakotetaan jänteen taakse vähintään 0,12 × jänteen pituus (`rdGeom1`, `awayNormal`).
+- Kun irtauma ulottuu papillaan, papilla jää kiinni ja reunoja on kaksi: ora → papilla ja papilla → ora. Kumpikin on oma kupera kaarensa (`arc3`, `bowPt`), joita papillan reuna yhdistää irtauman puolelta. Kaarevuutta säädetään omilla kahvoillaan (`pb1`, `pb2` → `param.b1`, `param.b2`).
+- Makula kiinni: jos fovea jäisi irtauman sisään, kaaria ja takarajaa madalletaan automaattisesti (`rdGeom`). Makula irti: kaaria kasvatetaan foveen ohi, jos se onnistuu luontevasti.
+
 ## Toteutettu (v0.8)
 
 - Ablaatio on parametrinen (`o.param = {a1, a2, am, d}`): oran meridiaanit a1–a2 ja takarajan kärki (kulma `am`, syvyys `d` oralta; `d > R_ORA` = makula irti). Takaraja on ympyränkaari oran pisteiden ja kärjen kautta (`rdParamPts`, `circum`), joten se kaartuu tasaisesti. Oletussyvyys jänteen mukaan (`rdDefaultDepth`). `pts` lasketaan parametreista jokaisessa renderöinnissä (`rdFromParam`).

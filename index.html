@@ -503,43 +503,71 @@ function rdDefaultDepth(span, macOff){
 }
 function bez(p0,p1,p2,p3,n){ const out=[]; for(let i=0;i<=n;i++){ const t=i/n, u=1-t;
   out.push([u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0], u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]]); } return out; }
-function rdParamPts(P){
-  const {a1,a2}=P, span=a2-a1, RO=R_ORA+24;
-  const am=Math.min(a2-span*0.12, Math.max(a1+span*0.12, P.am ?? a1+span/2)), d=Math.max(25, Math.min(R_ORA+260, P.d));
-  const apex = d<=R_ORA ? pol(am, R_ORA-d) : pol(am+180, d-R_ORA);
-  const E1=pol(a1,R_ORA), E2=pol(a2,R_ORA), in1=[-(E1[0]-CX)/R_ORA,-(E1[1]-CY)/R_ORA], in2=[-(E2[0]-CX)/R_ORA,-(E2[1]-CY)/R_ORA];
-  // kärjen tangentti: kohtisuoraan kärjen meridiaania vastaan, a1:n puolelta a2:n puolelle
-  const tdir=[Math.cos(rad(am)), Math.sin(rad(am))];
-  const L1=Math.hypot(apex[0]-E1[0],apex[1]-E1[1]), L2=Math.hypot(apex[0]-E2[0],apex[1]-E2[1]);
-  const seg1=bez(E1,[E1[0]+in1[0]*L1*0.42,E1[1]+in1[1]*L1*0.42],[apex[0]-tdir[0]*L1*0.62,apex[1]-tdir[1]*L1*0.62],apex,Math.max(12,Math.round(L1/12)));
-  const seg2=bez(apex,[apex[0]+tdir[0]*L2*0.62,apex[1]+tdir[1]*L2*0.62],[E2[0]+in2[0]*L2*0.42,E2[1]+in2[1]*L2*0.42],E2,Math.max(12,Math.round(L2/12)));
-  let edge=seg1.concat(seg2.slice(1));            // varalla: Bézier, jos pisteet ovat lähes suoralla
-  // takaraja on ympyränkaari oran pisteiden ja kärjen kautta: tasainen kaari kuten perinteisessä piirroksessa
-  const cc=circum(E1,apex,E2);
-  if(cc){ const t1=Math.atan2(E1[1]-cc[1],E1[0]-cc[0]), tA=Math.atan2(apex[1]-cc[1],apex[0]-cc[0]), t2=Math.atan2(E2[1]-cc[1],E2[0]-cc[0]);
-    const tau=2*Math.PI, ccw=(x)=>((x%tau)+tau)%tau;
-    let dt=ccw(t2-t1); if(ccw(tA-t1)>dt) dt-=tau;      // kulje kärjen kautta
-    const n=Math.max(16,Math.round(Math.abs(dt)*cc[2]/12)); edge=[];
-    for(let i=0;i<=n;i++){ const t=t1+dt*i/n; edge.push([cc[0]+Math.cos(t)*cc[2], cc[1]+Math.sin(t)*cc[2]]); } }
-  edge=discWrap(edge, pol((a1+a2)/2, R_ORA));
-  const ora=[]; const n=Math.max(2,Math.ceil(span/12));
-  for(let i=0;i<=n;i++) ora.push(pol(a1+span*i/n, RO));
-  // monikulmio: ora a1→a2, sitten raja takaisin E2→E1
-  const pts=ora.concat(edge.slice().reverse());
-  return pts.map(p=>[f(p[0]),f(p[1])]);
+function arc3(A,B,M){   // ympyränkaari A→B pisteen M kautta (suora, jos lähes suoralla)
+  const cc=circum(A,M,B);
+  if(!cc){ const out=[]; for(let i=0;i<=16;i++) out.push([A[0]+(B[0]-A[0])*i/16, A[1]+(B[1]-A[1])*i/16]); return out; }
+  const tau=2*Math.PI, w=x=>((x%tau)+tau)%tau, t1=Math.atan2(A[1]-cc[1],A[0]-cc[0]), tM=Math.atan2(M[1]-cc[1],M[0]-cc[0]), t2=Math.atan2(B[1]-cc[1],B[0]-cc[0]);
+  let dt=w(t2-t1); if(w(tM-t1)>dt) dt-=tau;
+  const n=Math.max(10,Math.round(Math.abs(dt)*cc[2]/10)), out=[];
+  for(let i=0;i<=n;i++){ const t=t1+dt*i/n; out.push([cc[0]+Math.cos(t)*cc[2], cc[1]+Math.sin(t)*cc[2]]); }
+  return out;
 }
-function discWrap(edge, oraMid){
-  const dx=CX+(state.eye==='OD'?1:-1)*DISC_X, dy=CY+DISC_Y, D=DISC_RY*1.9;
-  const near=edge.map(p=>Math.hypot(p[0]-dx,p[1]-dy)<D);
-  const i0=near.indexOf(true), i1=near.lastIndexOf(true);
-  if(i0<=0 || i1>=edge.length-1) return edge;
-  const t0=Math.atan2(edge[i0-1][1]-dy, edge[i0-1][0]-dx), t1=Math.atan2(edge[i1+1][1]-dy, edge[i1+1][0]-dx);
-  const arc=dir=>{ let dt=t1-t0; if(dir>0 && dt<0) dt+=2*Math.PI; if(dir<0 && dt>0) dt-=2*Math.PI;
-    const n=Math.max(4,Math.round(Math.abs(dt)*D/8)), out=[]; for(let i=1;i<n;i++){ const t=t0+dt*i/n; out.push([dx+Math.cos(t)*D, dy+Math.sin(t)*D]); } return out; };
-  const A=arc(1), B=arc(-1), mid=x=>x[Math.floor(x.length/2)]||[dx,dy];
-  const dist=p=>Math.hypot(p[0]-oraMid[0],p[1]-oraMid[1]);
-  const wrap = dist(mid(A))<dist(mid(B)) ? A : B;   // kierretään irtauman (oran) puolelta → papilla jää kiinni
-  return edge.slice(0,i0).concat(wrap, edge.slice(i1+1));
+function awayNormal(A,B,ref){   // jänteen normaali, joka osoittaa poispäin irtaumasta (ref = piste irtauman sisällä)
+  const C=[(A[0]+B[0])/2,(A[1]+B[1])/2], L=Math.hypot(B[0]-A[0],B[1]-A[1])||1; let n=[-(B[1]-A[1])/L,(B[0]-A[0])/L];
+  if(n[0]*(ref[0]-C[0])+n[1]*(ref[1]-C[1])>0) n=[-n[0],-n[1]];
+  return {C,L,n};
+}
+function bowPt(A,B,b,ref){ const {C,L,n}=awayNormal(A,B,ref); return [C[0]+n[0]*b*L, C[1]+n[1]*b*L]; }
+const DISC_WRAP = () => DISC_RY*1.6;
+function discC(){ return [CX+(state.eye==='OD'?1:-1)*DISC_X, CY+DISC_Y]; }
+/* Takaraja kaartuu aina irtaumasta poispäin (kupera). Jos irtauma ulottuu papillaan, papilla jää kiinni
+   ja syntyy kaksi itsenäisesti kaartuvaa reunaa: oralta papillaan ja papillalta oralle. */
+function rdGeom(P){   // makula kiinni: jos fovea jäisi irtauman sisään, takarajaa madalletaan
+  let g=rdGeom1(P);
+  if(P.d>R_ORA) return g;
+  let d=P.d;
+  for(let k=0;k<12;k++){
+    if(!pointInPoly(CX,CY,oraPts(P.a1,P.a2).concat(g.edge.slice().reverse()))) break;
+    d*=0.88; g=rdGeom1({...P, d});
+  }
+  return g;
+}
+function rdGeom1(P){
+  const {a1,a2}=P, span=a2-a1;
+  const am=Math.min(a2-span*0.12, Math.max(a1+span*0.12, P.am ?? a1+span/2)), d=Math.max(25, Math.min(R_ORA+260, P.d));
+  let apex = d<=R_ORA ? pol(am, R_ORA-d) : pol(am+180, d-R_ORA);
+  const E1=pol(a1,R_ORA), E2=pol(a2,R_ORA), ref=pol((a1+a2)/2, R_ORA);
+  { const {C,L,n}=awayNormal(E1,E2,ref), s=(apex[0]-C[0])*n[0]+(apex[1]-C[1])*n[1], m=0.12*L;
+    if(s<m) apex=[apex[0]+n[0]*(m-s), apex[1]+n[1]*(m-s)]; }
+  const single=arc3(E1,E2,apex), dc=discC(), D=DISC_WRAP();
+  const poly=oraPts(a1,a2).concat(single.slice().reverse());
+  const hitsDisc = pointInPoly(dc[0],dc[1],poly) || single.some(p=>Math.hypot(p[0]-dc[0],p[1]-dc[1])<D);
+  if(!hitsDisc) return {mode:'arc', edge:single, apex};
+  const u=p=>{ const L=Math.hypot(p[0]-dc[0],p[1]-dc[1])||1; return [dc[0]+(p[0]-dc[0])/L*D, dc[1]+(p[1]-dc[1])/L*D]; };
+  const Q1=u(E1), Q2=u(E2);
+  const macOn = d<=R_ORA;
+  let b1=P.b1 ?? 0.14, b2=P.b2 ?? 0.14, edge, M1, M2, gaveUp=false;
+  for(let k=0;k<8;k++){
+    M1=bowPt(E1,Q1,b1,ref); M2=bowPt(Q2,E2,b2,ref);
+    const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
+    // papillan reunaa pitkin irtauman puolelta
+    const t0=Math.atan2(Q1[1]-dc[1],Q1[0]-dc[0]), t1=Math.atan2(Q2[1]-dc[1],Q2[0]-dc[0]);
+    const mk=dir=>{ let dt=t1-t0; if(dir>0&&dt<0) dt+=2*Math.PI; if(dir<0&&dt>0) dt-=2*Math.PI; const o=[]; const n=Math.max(3,Math.round(Math.abs(dt)*D/7));
+      for(let i=1;i<n;i++){ const t=t0+dt*i/n; o.push([dc[0]+Math.cos(t)*D, dc[1]+Math.sin(t)*D]); } return o; };
+    const A=mk(1), B=mk(-1), mid=x=>x[Math.floor(x.length/2)]||dc, dist=p=>Math.hypot(p[0]-ref[0],p[1]-ref[1]);
+    edge=s1.concat(dist(mid(A))<dist(mid(B))?A:B, s2);
+    if(P.b1!=null) break;
+    const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
+    if(macOn && fin){ b1*=0.6; b2*=0.6; }                                  // makula kiinni: pienennä kaarta
+    else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
+    else break;
+  }
+  return {mode:'disc', edge, apex, M1, M2, Q1, Q2, E1, E2, ref};
+}
+function oraPts(a1,a2){ const span=a2-a1, RO=R_ORA+24, n=Math.max(2,Math.ceil(span/12)), o=[]; for(let i=0;i<=n;i++) o.push(pol(a1+span*i/n, RO)); return o; }
+function rdParamPts(P){
+  const g=rdGeom(P);
+  return oraPts(P.a1,P.a2).concat(g.edge.slice().reverse()).map(p=>[f(p[0]),f(p[1])]);
 }
 function fineVerts(pts){   // harva pisteistö hienosäätöön: ora joka ~30°, raja ~75 yksikön välein
   const ora=pts.filter(p=>toPolar(p[0],p[1]).r>R_ORA+10), edge=pts.filter(p=>toPolar(p[0],p[1]).r<=R_ORA+10);
@@ -876,8 +904,10 @@ function selMarkup(o){
       return `<path d="${bandD(o.r,o.w+14,o.a1,o.a2)}" ${dash}/>` + hnd(pol(o.a1,o.r),'a1') + hnd(pol(o.a2,o.r),'a2') +
         (o.kind==='demarkaatio'||o.kind==='dialyysi' ? '' : `<rect data-h="w" x="${f(pw[0]-6)}" y="${f(pw[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:ns-resize"><title>Leveys</title></rect>`); }
     case 'rd':
-      if(o.param){ const P=o.param, ap = P.d<=R_ORA ? pol(P.am,R_ORA-P.d) : pol(P.am+180,P.d-R_ORA);
-        return hnd(pol(P.a1,R_ORA),'pa1') + hnd(pol(P.a2,R_ORA),'pa2') +
+      if(o.param){ const P=o.param, ap = rdGeom(P).apex;
+        const g=rdGeom(P);
+        const bows = g.mode==='disc' ? [[g.M1,'pb1'],[g.M2,'pb2']].map(([m,h])=>`<rect data-h="${h}" x="${f(m[0]-6)}" y="${f(m[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:move"><title>Reunan kaarevuus</title></rect>`).join('') : '';
+        return hnd(pol(P.a1,R_ORA),'pa1') + hnd(pol(P.a2,R_ORA),'pa2') + bows +
           `<circle data-h="pap" cx="${f(ap[0])}" cy="${f(ap[1])}" r="8" fill="${OR}" stroke="#fff" stroke-width="2.5" style="cursor:move"><title>Takaraja: vedä syvemmälle tai matalammaksi</title></circle>`; }
       return o.pts.map((p,i)=>hnd(p,'v'+i)).join('');
     case 'path': {
@@ -1460,6 +1490,8 @@ svg.addEventListener('pointermove', e=>{
       if(h==='pa1'){ let sp=norm(P.a2-q.a); if(sp<20) sp=20; if(sp>340) sp=340; const na1=P.a2-sp; P.am+=(na1-P.a1)*0.5; P.a1=na1; }
       else { let sp=norm(q.a-P.a1); if(sp<20) sp=20; if(sp>340) sp=340; const na2=P.a1+sp; P.am+=(na2-P.a2)*0.5; P.a2=na2; }
       rdFromParam(o); }
+    else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,g.ref);
+      o.param[h==='pb1'?'b1':'b2']=f(Math.max(0.02,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100; rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
       else P.d=R_ORA-along;
