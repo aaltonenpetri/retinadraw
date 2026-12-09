@@ -665,19 +665,25 @@ function wobble(pts, amp, phase){
     return [p[0]-ty/L*d, p[1]+tx/L*d]; });
 }
 /* vorteksilaskimot: ampulla (≈1,5 × 1 mm) ja hämähäkkimäiset tulohaarat suonikalvolla */
+/* Vorteksilaskimot taustan apuviivoina: ampulla sukkulamainen (~1,8 × 0,8 mm), noin 1,5–2 mm ekvaattorin
+   takana vinoissa kvadranteissa. Suonikalvon laskimohaarat kaartuvat viuhkana kohti ampullaa
+   pääosin takaa ja sivuilta (pyörremäinen kuvio). Ohuet, vaaleat viivat, jotta ne jäävät taustalle. */
 function vortexMarkup(){
   let s='';
-  const rand=rng(7);
-  for(const a of [47,133,228,313]){
-    const [x,y]=pol(a, R_EQ-14);
+  const rand=rng(7), col='#b89a7e';
+  for(const [a,spin] of [[45,1],[135,-1],[225,1],[315,-1]]){
+    const c=pol(a, R_EQ-1.7*MM), out=[Math.sin(rad(a)),-Math.cos(rad(a))], tg=[out[1]*-1,out[0]];
     for(let k=0;k<7;k++){
-      const dir=a+90+k*(360/7)+rand()*20, L=(1.8+rand()*1.4)*MM, bend=(rand()<0.5?-1:1)*(0.5+rand()*0.6);
-      const pts=[];
-      for(let j=0;j<=10;j++){ const t=j/10, ang=rad(dir+bend*t*60);
-        pts.push([x+Math.sin(ang)*L*t, y-Math.cos(ang)*L*t]); }
-      s += `<path d="${taperD(pts,2.6,0.4)}" fill="#d9b48f" fill-opacity="0.7"/>`;
+      // haarojen tulosuunta: takaa ja sivuilta (± 110° takanavan suunnasta)
+      const th=rad(180-110+k*220/6+(rand()-0.5)*14), dir=[out[0]*Math.cos(th)+tg[0]*Math.sin(th), out[1]*Math.cos(th)+tg[1]*Math.sin(th)];
+      const L=(3.2+rand()*2.2)*MM, sw=spin*(0.35+rand()*0.25), pts=[];
+      for(let j=0;j<=14;j++){ const t=1-j/14, ang=sw*t*t, ca=Math.cos(ang), sa=Math.sin(ang);
+        const d=[dir[0]*ca-dir[1]*sa, dir[0]*sa+dir[1]*ca];
+        pts.push([c[0]+d[0]*L*t+out[0]*0.9*MM*(1-t)*0, c[1]+d[1]*L*t]); }
+      s += `<path d="${taperD(pts,0.35,1.5)}" fill="${col}" fill-opacity="0.45"/>`;
     }
-    s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(0.75*MM)}" ry="${f(0.5*MM)}" transform="rotate(${f(a+90)} ${f(x)} ${f(y)})" fill="#cf9f74"/>`;
+    const rx=0.9*MM, ry=0.4*MM;
+    s += `<ellipse cx="${f(c[0])}" cy="${f(c[1])}" rx="${f(rx)}" ry="${f(ry)}" transform="rotate(${f(a-90)} ${f(c[0])} ${f(c[1])})" fill="${col}" fill-opacity="0.32" stroke="${col}" stroke-opacity="0.6" stroke-width="0.8"/>`;
   }
   return s;
 }
@@ -1716,12 +1722,13 @@ function dialRender(){
   const pt=(a,r)=>[f(r*Math.sin(rad(a))), f(-r*Math.cos(rad(a)))];
   if(total) h += `<circle r="${R}" fill="${C.blue}" fill-opacity="0.18" stroke="${C.blue}" stroke-width="2"/>`;
   else {
-    const rIn = rdSel.macOff ? 0 : 20;
-    const [x1,y1]=pt(a1,R), [x2,y2]=pt(a2,R), L=span>180?1:0;
-    const d = rdSel.macOff
-      ? `M0,0L${x1},${y1}A${R},${R} 0 ${L} 1 ${x2},${y2}Z`
-      : (()=>{ const [x3,y3]=pt(a2,rIn), [x4,y4]=pt(a1,rIn); return `M${x1},${y1}A${R},${R} 0 ${L} 1 ${x2},${y2}L${x3},${y3}A${rIn},${rIn} 0 ${L} 0 ${x4},${y4}Z`; })();
-    h += `<path d="${d}" fill="${C.blue}" fill-opacity="0.18" stroke="${C.blue}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    // sama muoto kuin piirroksessa (kupera takaraja, papilla kiinni), pienennettynä
+    const P={a1, a2, am:(a1+a2)/2, d:rdDefaultDepth(span, rdSel.macOff)};
+    const k=R/R_ORA, sc=q=>{ const pp=toPolar(q[0],q[1]), r=Math.min(pp.r,R_ORA); return pt(pp.a, r*k); };
+    const g=rdGeom(P), ora=[], n=Math.max(2,Math.ceil(span/10));
+    for(let i=0;i<=n;i++) ora.push(pt(a1+span*i/n,R));
+    const pts=ora.concat(g.edge.slice().reverse().map(sc));
+    h += `<path d="M${pts.map(q=>q.join(',')).join('L')}Z" fill="${C.blue}" fill-opacity="0.18" stroke="${C.blue}" stroke-width="1.4" stroke-linejoin="round"/>`;
   }
   for(let i=1;i<=12;i++){ const [x,y]=pt(i*30,R+11), [tx,ty]=pt(i*30,R-4), [tx2,ty2]=pt(i*30,R);
     const on = !total && (i===rdSel.h1 || i===rdSel.h2);
@@ -1945,6 +1952,8 @@ function init(){
         ask({title:'Tyhjennetäänkö piirros?', message:'Voit perua tämän Kumoa-painikkeella.', okText:'Tyhjennä', danger:true}).then(r=>{ if(r){ pushUndo(); state.objects=[]; selId=null; render(); } }); }
       return; }
     if(!e.target.closest('.menu')) closeMenus();
+    const mh=e.target.closest('.tile[data-tool="stamp:makulareika"]');
+    if(mh){ pushUndo(); const o={...newStamp('makulareika',CX,CY), rot:0, autorot:false}; state.objects.push(o); setTool('select'); selId=o.id; render(); toast('Makulareikä lisätty foveaan. Säädä kokoa kulmakahvasta.'); return; }
     const tb=e.target.closest('[data-tool]'); if(tb){ setTool(tool===tb.dataset.tool && tool!=='select' ? 'select' : tb.dataset.tool); return; }
     const sw=e.target.closest('[data-color]');
     if(sw){ penColor=sw.dataset.color; buildPalette();

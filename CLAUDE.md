@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.11)
+
+- Vorteksilaskimot taustan apuviivoina (`vortexMarkup`): sukkulamainen ampulla ≈1,8 × 0,8 mm noin 1,7 mm ekvaattorin takana vinoissa kvadranteissa, 7 ohutta kaartuvaa haaraa viuhkana takaa ja sivuilta, vaalea läpikuultava väri.
+- Kellotaulun pikkukuva piirtää saman muodon kuin piirros (`rdGeom`, kupera raja, papilla kiinni).
+- Makulareikä-ruudun klikkaus lisää leiman suoraan foveaan (raahaus paneelista toimii edelleen).
+
 ## Toteutettu (v0.10)
 
 - "Kaavio | Realistinen" -kytkin poistettu käyttöliittymästä (idea ei toiminut käytössä). Realistisen näkymän koodi (`view.real`) on vielä tallella, mutta se ei ole käytössä.
