@@ -201,10 +201,6 @@
     <button data-eye="OD" class="on">OD<small>oikea</small></button>
     <button data-eye="OS">OS<small>vasen</small></button>
   </div>
-  <div class="seg" id="viewSeg" title="Kaavio: perinteinen piirros. Realistinen: irtauman pussit nesteen kulkeutumisen mukaan, plombien harjanteet ja pullistus.">
-    <button data-view="schem" class="on">Kaavio</button>
-    <button data-view="real">Realistinen</button>
-  </div>
   <button class="ibtn" id="tplBtn" data-menu="tplMenu"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg><span class="lbl">Mallit</span><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--tertiary)"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="vsep"></div>
   <button class="ibtn" id="undoBtn" title="Kumoa (⌘/Ctrl+Z)"><svg class="i" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5"/><path d="M4 10h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -517,8 +513,8 @@ function awayNormal(A,B,ref){   // jänteen normaali, joka osoittaa poispäin ir
   if(n[0]*(ref[0]-C[0])+n[1]*(ref[1]-C[1])>0) n=[-n[0],-n[1]];
   return {C,L,n};
 }
-function bowPt(A,B,b,ref){ const {C,L,n}=awayNormal(A,B,ref); return [C[0]+n[0]*b*L, C[1]+n[1]*b*L]; }
-const DISC_WRAP = () => DISC_RY*1.6;
+function bowPt(A,B,b,ref,t=0.5){ const {L,n}=awayNormal(A,B,ref), P=[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]; return [P[0]+n[0]*b*L, P[1]+n[1]*b*L]; }
+const DISC_WRAP = () => DISC_RY*1.12;
 function discC(){ return [CX+(state.eye==='OD'?1:-1)*DISC_X, CY+DISC_Y]; }
 /* Takaraja kaartuu aina irtaumasta poispäin (kupera). Jos irtauma ulottuu papillaan, papilla jää kiinni
    ja syntyy kaksi itsenäisesti kaartuvaa reunaa: oralta papillaan ja papillalta oralle. */
@@ -548,7 +544,7 @@ function rdGeom1(P){
   const macOn = d<=R_ORA;
   let b1=P.b1 ?? 0.14, b2=P.b2 ?? 0.14, edge, M1, M2, gaveUp=false;
   for(let k=0;k<8;k++){
-    M1=bowPt(E1,Q1,b1,ref); M2=bowPt(Q2,E2,b2,ref);
+    M1=bowPt(E1,Q1,b1,ref,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref,P.t2??0.5);
     const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
     // papillan reunaa pitkin irtauman puolelta
     const t0=Math.atan2(Q1[1]-dc[1],Q1[0]-dc[0]), t1=Math.atan2(Q2[1]-dc[1],Q2[0]-dc[0]);
@@ -906,7 +902,7 @@ function selMarkup(o){
     case 'rd':
       if(o.param){ const P=o.param, ap = rdGeom(P).apex;
         const g=rdGeom(P);
-        const bows = g.mode==='disc' ? [[g.M1,'pb1'],[g.M2,'pb2']].map(([m,h])=>`<rect data-h="${h}" x="${f(m[0]-6)}" y="${f(m[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:move"><title>Reunan kaarevuus</title></rect>`).join('') : '';
+        const bows = g.mode==='disc' ? [[g.M1,'pb1'],[g.M2,'pb2']].map(([m,h])=>`<rect data-h="${h}" x="${f(m[0]-6)}" y="${f(m[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:move"><title>Reunan kaarevuus ja kaaren huippu</title></rect>`).join('') : '';
         return hnd(pol(P.a1,R_ORA),'pa1') + hnd(pol(P.a2,R_ORA),'pa2') + bows +
           `<circle data-h="pap" cx="${f(ap[0])}" cy="${f(ap[1])}" r="8" fill="${OR}" stroke="#fff" stroke-width="2.5" style="cursor:move"><title>Takaraja: vedä syvemmälle tai matalammaksi</title></circle>`; }
       return o.pts.map((p,i)=>hnd(p,'v'+i)).join('');
@@ -1491,7 +1487,9 @@ svg.addEventListener('pointermove', e=>{
       else { let sp=norm(q.a-P.a1); if(sp<20) sp=20; if(sp>340) sp=340; const na2=P.a1+sp; P.am+=(na2-P.a2)*0.5; P.a2=na2; }
       rdFromParam(o); }
     else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,g.ref);
-      o.param[h==='pb1'?'b1':'b2']=f(Math.max(0.02,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100; rdFromParam(o); }
+      const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
+      o.param[h==='pb1'?'b1':'b2']=f(Math.max(0.02,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
+      o.param[h==='pb1'?'t1':'t2']=f(Math.max(0.15,Math.min(0.85,t))*100)/100; rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
       else P.d=R_ORA-along;

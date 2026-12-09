@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.10)
+
+- "Kaavio | Realistinen" -kytkin poistettu käyttöliittymästä (idea ei toiminut käytössä). Realistisen näkymän koodi (`view.real`) on vielä tallella, mutta se ei ole käytössä.
+- Irtauma ulottuu lähemmäs papillan reunaa (`DISC_WRAP` = 1,12 × papillan säde).
+- Kaarien neliökahvaa voi siirtää myös sivusuunnassa: `param.t1`/`t2` (0,15–0,85) määrää kaaren huipun kohdan jänteellä, `b1`/`b2` kaarevuuden.
+
 ## Toteutettu (v0.9)
 
 - Takaraja kaartuu aina irtaumasta poispäin (kupera): kärki pakotetaan jänteen taakse vähintään 0,12 × jänteen pituus (`rdGeom1`, `awayNormal`).
