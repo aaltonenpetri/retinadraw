@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.8)
+
+- Ablaatio on parametrinen (`o.param = {a1, a2, am, d}`): oran meridiaanit a1–a2 ja takarajan kärki (kulma `am`, syvyys `d` oralta; `d > R_ORA` = makula irti). Takaraja on ympyränkaari oran pisteiden ja kärjen kautta (`rdParamPts`, `circum`), joten se kaartuu tasaisesti. Oletussyvyys jänteen mukaan (`rdDefaultDepth`). `pts` lasketaan parametreista jokaisessa renderöinnissä (`rdFromParam`).
+- Kahvat: kaksi oran kahvaa (`pa1`, `pa2`) ja takarajan kärki (`pap`, vedä syvemmälle/matalammaksi ja sivuttain). Kohteen raahaus kiertää ablaatiota foveen ympäri. Pikatyökalurivin "Hienosäädä muotoa" muuttaa rajan harvoiksi vapaiksi pisteiksi (`fineVerts`).
+- Papilla ei irtoa: jos raja osuu papillan kohdalle, se kiertää papillan irtauman puolelta (`discWrap`).
+
 ## Toteutettu (v0.7)
 
 - Näkymäkytkin yläpalkissa "Kaavio | Realistinen" (`view.real`, oletus Kaavio, ei tallennu). Kaavio on perinteinen piirros: tasainen ablaatio, plombit läpikuultavina nauhoina irtauman päällä, ei suonten taipumista eikä pullistusta. Realistinen näyttää v0.6:n pussit, harjanteet ja pullistuksen. Vienti noudattaa valittua näkymää. "Bulloottinen"-kytkin näkyy vain realistisessa näkymässä (`isBull(o)` = `view.real && o.bull`).
