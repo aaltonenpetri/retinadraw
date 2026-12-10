@@ -33,6 +33,17 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.12)
+
+- Käyttöliittymä yksinkertaistettu työnkuluksi: vasemmalla numeroidut vaiheet **1 Irtauma → 2 Löydökset → 3 Leikkaussuunnitelma**, ylhäällä Kopioi kuva. Repeämät ja kehän muutokset ovat samassa Löydökset-kortissa (ryhmät Repeämät / Muut, `TEARS`, `OTHERS`).
+- Piirtotyökalut (Valitse, Kynä, Alue, Teksti, Kumi) ovat vaakapalkkina piirroksen yläpuolella (`#drawBar`). Väripaletti näkyy vain kynällä, alueella, tekstillä tai valitulla vedolla/tekstillä (`updatePalette`).
+- Kellotaulu on suora käsittely: veto lisää irtauman, kun sormi nostetaan, eikä Lisää-painiketta enää ole. Valitun irtauman laajuus ja makula kiinni/irti päivittyvät heti (`dialApply`, `dialTarget`). Ennen lisäystä esikatselu on katkoviivalla. "+ Uusi alue" poistaa valinnan.
+- Valittu kohde -kortti poistettu. Vihjepalkki (`updateHint`) näyttää valitun kohteen nimen, sijainnin ja ohjeen, muuten aktiivisen työkalun ohjeen tai aloitusohjeen. Näytä-kytkimet ovat ⋯-valikossa.
+- Leimat piirretty uudelleen yhtenäiseen tasaiseen tyyliin: hevosenkenkä pyöristetyin sakaroin ja läpällä, operkuloitu reikä soikealla operkulumilla, PVR tasaisena tähtenä ilman korostuksia, laser ja kryo tasaisina pisteinä. Leimojen oletuskoko on 1,5.
+- Vorteksilaskimot ovat pelkkä symbolinen apuviiva: ohut soikea ääriviiva ja neljä hiusviivaa, väri `#d1d1d6`, ei täyttöä.
+- Puhelinleveydellä yläpalkki tiivistyy (ei logoa, ei tee uudelleen -painiketta).
+- Tekstiyhteenveto ei enää käytä sanaa "bulloottinen", koska realistinen näkymä ei ole käytössä.
+
 ## Toteutettu (v0.11)
 
 - Vorteksilaskimot taustan apuviivoina (`vortexMarkup`): sukkulamainen ampulla ≈1,8 × 0,8 mm noin 1,7 mm ekvaattorin takana vinoissa kvadranteissa, 7 ohutta kaartuvaa haaraa viuhkana takaa ja sivuilta, vaalea läpikuultava väri.
