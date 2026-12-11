@@ -33,11 +33,16 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.14)
+
+- Keltainen Lincoff-avustin ("Repeämä?"-alue ja kortin teksti) poistettu Petrin pyynnöstä. "Irtauma tästä" (`rdFromBreak`) on edelleen käytössä.
+- Papillaan ulottuvan irtauman reunat (ora → papilla ja papilla → ora) kaartuvat aina vähintään `BOW_MIN` = 0,09 × jänne irtaumasta poispäin. Aiemmin "makula kiinni" -sovitus suoristi ne esim. klo 3–9, 7–1 ja 8–2. Jos fovea jää silti rajan sisään, tekstiyhteenveto noudattaa käyttäjän valintaa (`param.d`).
+
 ## Toteutettu (v0.13)
 
 - Tekstiyhteenveto on tiivis: saman lajin löydökset ovat yhdellä rivillä ja kellotunnit mainitaan kerran kukin kehän järjestyksessä, esim. "Hevosenkenkärepeämät klo 11 ja 1." Kaarien välit yhdistetään ("Lattice klo 10–12"). Sijaintivyöhyke (ekvaattori/ora) jätetään pois (`buildSummary`, `hourOrder`, `rangesFi`, `PLURAL`).
 - Kellotaulupaneeli poistettu. Irtauma vedetään suoraan piirroksen kellotuntikehää pitkin, eli oran ulkopuolisessa renkaassa (`inRing`, `drag.mode='rdsweep'`, `sweepMove`). Veto napsahtaa kokonaisiin tunteihin ja näkyy heti. Kortissa ovat Makula kiinni/irti, Koko kehä ja Vapaa raja.
-- Lincoffin säännöt (`lincoff`): jos irtaumassa ei ole repeämää, piirroksessa näkyy oranssi katkoviivainen "Repeämä?"-alue (vain editorissa, ei viennissä) ja kortissa teksti. Säännöt: 1 = 1,5 h ylärajasta (98 %), 2 = klo 11–1 kolmio (93 %), 3 = alaosassa korkeamman reunan puolella, tasaisessa klo 6 (95 %). Vihjeen voi kytkeä pois ⋯-valikosta (`view.lincoff`).
+- (Poistettu v0.14) Lincoffin säännöt (`lincoff`): jos irtaumassa ei ole repeämää, piirroksessa näkyy oranssi katkoviivainen "Repeämä?"-alue (vain editorissa, ei viennissä) ja kortissa teksti. Säännöt: 1 = 1,5 h ylärajasta (98 %), 2 = klo 11–1 kolmio (93 %), 3 = alaosassa korkeamman reunan puolella, tasaisessa klo 6 (95 %). Vihjeen voi kytkeä pois ⋯-valikosta (`view.lincoff`).
 - Nesteen kulku: repeämän pikatyökalurivillä on "Irtauma tästä" (`rdFromBreak`). Se luo irtauman, joka leviää repeämästä alas samalla puolella, ja repeämä jää 1,5 h ylärajan alle. Kun irtauma luodaan repeämän kohdalle, takarajan kärki siirtyy kohti repeämää (`skewToBreaks`).
 - Laserrajaus (`stamp` kind `rajaus`, `span` 360/240): kaksi lomittaista laserpisterengasta. Lisätään repeämän pikatyökaluriviltä tai Leikkaussuunnitelma-paneelista klikkaamalla repeämää (`placeStamp` napsahtaa lähimpään repeämään). Osittaisen rajauksen aukko on kohti oraa, ja sitä käännetään kääntökahvasta. Rajaus liikkuu repeämän mukana. Se ei kuulu suunnitelmakerrokseen.
 - Tunnettu rajoite: yli noin 5 tunnin irtauma ei pysy "makula kiinni" -tilassa, koska kupera takaraja kulkee foveen yli. "Irtauma tästä" pitää tämän takia irtauman enintään noin 4,7 tunnissa.

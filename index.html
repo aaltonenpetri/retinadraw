@@ -100,8 +100,6 @@
   .rdrow{display:flex;align-items:center;gap:10px}
   .rdrow .mini{margin:0;flex:none;width:44px}
   .rdrow .seg{flex:1}
-  .lincoff{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,149,0,.1);color:#8a4b00;font-size:12px;line-height:1.4}
-  .lincoff b{color:#6b3a00}
   /* ablaatiovalitsin */
   .rdbox{display:flex;gap:10px;align-items:center}
   #dial{width:118px;height:118px;flex:none;touch-action:none;cursor:pointer}
@@ -257,7 +255,6 @@
       <div class="rdrow"><span class="mini">Makula</span>
         <div class="seg full" id="macSeg"><button data-mac="on" class="on">kiinni</button><button data-mac="off">irti</button></div></div>
       <div class="btnrow" style="margin-top:8px"><button class="sbtn" id="rdTotal">Koko kehä</button><button class="sbtn" data-tool="rdfree" id="rdFreeBtn">Vapaa raja</button></div>
-      <div class="lincoff" id="lincoffBox" style="display:none"></div>
     </section>
 
     <section class="card">
@@ -316,7 +313,6 @@
   <div class="mh">Näytä piirroksessa</div>
   <div class="mrow"><span>Kellotuntiviivat</span><label class="sw"><input type="checkbox" id="vClock" checked><span></span></label></div>
   <div class="mrow"><span>Vorteksilaskimot</span><label class="sw"><input type="checkbox" id="vVortex" checked><span></span></label></div>
-  <div class="mrow"><span>Lincoff-vihje</span><label class="sw"><input type="checkbox" id="vLincoff" checked><span></span></label></div>
   <div class="mrow"><span>Leikkaussuunnitelma</span><label class="sw"><input type="checkbox" id="vPlan" checked><span></span></label></div>
   <hr>
   <button class="mi" data-cmd="savetpl"><svg class="i" viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z"/><path d="M9 4v5h6V4M9 20v-6h6v6"/></svg>Tallenna omaksi malliksi…</button>
@@ -376,7 +372,7 @@ const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','v
 
 /* ---------- tila ---------- */
 const state = { eye:'OD', header:{ title:'', date:todayISO(), macula:'', pvr:'', lens:'', tamp:'' }, objects:[] };
-const view = { clock:true, plan:true, vortex:true, lincoff:true, real:false };   // real: realistinen näkymä (pussit, harjanteet, pullistus)
+const view = { clock:true, plan:true, vortex:true, real:false };   // real: realistinen näkymä (pussit, harjanteet, pullistus)
 function isBull(o){ return view.real && !!o.bull; }
 let tool = 'select', penColor = 'red', penWidth = 3, exportW = 800;
 let selId = null, seq = 0, drag = null;
@@ -538,6 +534,7 @@ function awayNormal(A,B,ref){   // jänteen normaali, joka osoittaa poispäin ir
 }
 function bowPt(A,B,b,ref,t=0.5){ const {L,n}=awayNormal(A,B,ref), P=[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]; return [P[0]+n[0]*b*L, P[1]+n[1]*b*L]; }
 const DISC_WRAP = () => DISC_RY*1.12;
+const BOW_MIN = 0.09;   // reuna kaartuu aina vähintään näin paljon irtaumasta poispäin (osuus jänteestä)
 function discC(){ return [CX+(state.eye==='OD'?1:-1)*DISC_X, CY+DISC_Y]; }
 /* Takaraja kaartuu aina irtaumasta poispäin (kupera). Jos irtauma ulottuu papillaan, papilla jää kiinni
    ja syntyy kaksi itsenäisesti kaartuvaa reunaa: oralta papillaan ja papillalta oralle. */
@@ -565,7 +562,7 @@ function rdGeom1(P){
   const u=p=>{ const L=Math.hypot(p[0]-dc[0],p[1]-dc[1])||1; return [dc[0]+(p[0]-dc[0])/L*D, dc[1]+(p[1]-dc[1])/L*D]; };
   const Q1=u(E1), Q2=u(E2);
   const macOn = d<=R_ORA;
-  let b1=P.b1 ?? 0.14, b2=P.b2 ?? 0.14, edge, M1, M2, gaveUp=false;
+  let b1=Math.max(BOW_MIN, P.b1 ?? 0.14), b2=Math.max(BOW_MIN, P.b2 ?? 0.14), edge, M1, M2, gaveUp=false;
   for(let k=0;k<8;k++){
     M1=bowPt(E1,Q1,b1,ref,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref,P.t2??0.5);
     const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
@@ -577,7 +574,7 @@ function rdGeom1(P){
     edge=s1.concat(dist(mid(A))<dist(mid(B))?A:B, s2);
     if(P.b1!=null) break;
     const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
-    if(macOn && fin){ b1*=0.6; b2*=0.6; }                                  // makula kiinni: pienennä kaarta
+    if(macOn && fin && (b1>BOW_MIN || b2>BOW_MIN)){ b1=Math.max(BOW_MIN,b1*0.6); b2=Math.max(BOW_MIN,b2*0.6); }   // makula kiinni: pienennä kaarta, mutta reuna pysyy kuperana
     else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
     else break;
   }
@@ -1300,7 +1297,6 @@ function render(opts={}){
   for(const o of vis) if(o.type==='text') s += textMarkup(o);
   s += legendMarkup(vis);
   if(!exp){
-    s += lincoffMarkup();
     const so = selId && vis.find(o=>o.id===selId);
     if(so) s += selMarkup(so);
     s += previewMarkup();
@@ -1354,7 +1350,7 @@ function buildSummary(){
   const vis=visibleObjects(), found=[];
   for(const o of vis.filter(o=>o.type==='rd')){
     if(o.total){ found.push('Totaaliablaatio, makula irti.'); continue; }
-    const ext=rdExtent(o), mac=pointInPoly(CX,CY,o.pts) ? 'makula irti' : 'makula kiinni';
+    const ext=rdExtent(o), mac=(o.param ? o.param.d>R_ORA : pointInPoly(CX,CY,o.pts)) ? 'makula irti' : 'makula kiinni';
     found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
   }
   const stamps=vis.filter(o=>o.type==='stamp');
@@ -1570,7 +1566,7 @@ svg.addEventListener('pointermove', e=>{
       rdFromParam(o); }
     else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,g.ref);
       const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
-      o.param[h==='pb1'?'b1':'b2']=f(Math.max(0.02,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
+      o.param[h==='pb1'?'b1':'b2']=f(Math.max(BOW_MIN,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
       o.param[h==='pb1'?'t1':'t2']=f(Math.max(0.15,Math.min(0.85,t))*100)/100; rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
@@ -1801,7 +1797,6 @@ function dialTarget(){ const o=selId&&byId(selId); return o && o.type==='rd' ? o
 const inRing = r => r>R_ORA+4 && r<R_NUM+34;
 function dialRender(){   // päivittää irtauma-kortin tilan
   document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', (b.dataset.mac==='off')===!!rdSel.macOff));
-  lincoffPanel();
 }
 /* rakentaa irtauman tuntivalinnasta (rdSel); korvaa valitun tai lisää uuden */
 function dialApply(dd){
@@ -1859,49 +1854,6 @@ function rdFromBreak(t){
   o.bull=isSuperior(o); skewToBreaks(o);
   return o;
 }
-/* Lincoffin säännöt (Lincoff & Gieser 1971): primaarirepeämän todennäköinen paikka irtauman muodosta */
-function lincoff(o){
-  if(o.total) return {a1:330, a2:390, tri:true, rule:2, pct:93};
-  let a1, a2;
-  if(o.param){ a1=o.param.a1; a2=o.param.a2; } else { const e=rdExtent(o); if(!e) return null; a1=e[0]; a2=e[1]; if(a2<a1) a2+=360; }
-  const h1=Math.cos(rad(a1)), h2=Math.cos(rad(a2));
-  const cross12 = Math.floor(a2/360) > Math.floor(a1/360) || norm(a1)===0;
-  if(cross12 && Math.abs(h1-h2)<0.35) return {a1:330, a2:390, tri:true, rule:2, pct:93};
-  const mid=Math.cos(rad((a1+a2)/2));
-  if(h1<0.05 && h2<0.05 && mid<0){   // alaosan irtauma
-    if(Math.abs(h1-h2)<0.12) return {a1:165, a2:195, rule:3, pct:95, inf:true, six:true};
-    const six=[180,540,-180].find(x=>x>=a1 && x<=a2);
-    if(h1>h2) return {a1, a2: six!=null ? Math.max(a1+20,six) : a1+60, rule:3, pct:95, inf:true};
-    return {a1: six!=null ? Math.min(a2-20,six) : a2-60, a2, rule:3, pct:95, inf:true};
-  }
-  return h1>=h2 ? {a1:a1, a2:a1+45, hb:a1, rule:1, pct:98} : {a1:a2-45, a2:a2, hb:a2, rule:1, pct:98};
-}
-function lincoffText(L){
-  const h1=hourStr(L.a1), h2=hourStr(L.a2), span = h1===h2 ? `klo ${h1}` : `klo ${h1}–${h2}`;
-  return L.rule===2 ? `klo 11–1, oran ja ekvaattorin välissä (${L.pct} %)` : L.six ? `klo 6 (${L.pct} %)` : L.rule===1 ? `1,5 kellotunnin sisällä ylärajasta, klo ${hourStr(L.hb)} (${L.pct} %)` : `${span}${L.inf?', alaosassa':''} (${L.pct} %)`;
-}
-function lincoffTargets(){ return visibleObjects().filter(o=>o.type==='rd' && !breaksIn(o).length); }
-function lincoffMarkup(){
-  if(!view.lincoff) return '';
-  let s='';
-  for(const o of lincoffTargets()){
-    const L=lincoff(o); if(!L) continue;
-    const st=`fill="#ff9500" fill-opacity="0.12" stroke="#ff9500" stroke-width="1.6" stroke-dasharray="6 4" stroke-linejoin="round"`;
-    if(L.tri){ s += `<path d="M${P(pol(330,R_EQ))}L${P(pol(0,R_ORA-6))}L${P(pol(30,R_EQ))}Z" ${st}/>`; }
-    else { const r0=L.inf?R_EQ-70:R_EQ-40, r1=R_ORA-6; s += `<path d="${bandD((r0+r1)/2, r1-r0, L.a1, L.a2)}" ${st}/>`; }
-    const lp=pol((L.a1+L.a2)/2, L.tri?R_EQ+40:R_EQ-62);
-    s += `<text x="${f(lp[0])}" y="${f(lp[1])}" font-family="${FONT}" font-size="15" font-weight="600" fill="#c26a00" text-anchor="middle" dominant-baseline="central" stroke="#fff" stroke-width="4" paint-order="stroke">Repeämä?</text>`;
-  }
-  return s ? `<g pointer-events="none">${s}</g>` : '';
-}
-function lincoffPanel(){
-  const box=$('lincoffBox'); if(!box) return;
-  const ts=lincoffTargets(), L=ts.length && view.lincoff ? lincoff(dialTarget() && ts.includes(dialTarget()) ? dialTarget() : ts[0]) : null;
-  if(!L){ box.style.display='none'; return; }
-  box.style.display='';
-  box.innerHTML=`<b>Lincoff:</b> primaarirepeämä todennäköisimmin ${lincoffText(L)}.` + (L.inf ? ' Bulloottisessa alaosan irtaumassa repeämä on yleensä yläosassa.' : '');
-}
-
 /* ---------- pikatyökalurivi ---------- */
 const FI = {
   minus:'<path d="M6 12h12"/>', plus:'<path d="M12 6v12M6 12h12"/>',
@@ -2157,7 +2109,6 @@ function init(){
   $('copyTxtBtn').addEventListener('click', copyText);
   $('vClock').addEventListener('change', e=>{ view.clock=e.target.checked; render(); });
   $('vVortex').addEventListener('change', e=>{ view.vortex=e.target.checked; render(); });
-  $('vLincoff').addEventListener('change', e=>{ view.lincoff=e.target.checked; render(); });
   $('vPlan').addEventListener('change', e=>{ view.plan=e.target.checked; render(); });
   const hmap={hTitle:'title', hDate:'date', hLens:'lens', hTamp:'tamp'};
   for(const [id,k] of Object.entries(hmap)) $(id).addEventListener('input', e=>{ state.header[k]=e.target.value; render(); });
