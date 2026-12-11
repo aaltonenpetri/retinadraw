@@ -33,6 +33,12 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.16)
+
+- Piirteitä perinteisestä käsin piirretystä kaaviosta (Petrin esimerkkikuva): ora serratassa on kaarevat poukamat ja terävät hampaat kohti takanapaa (`oraD`). Sahalaita on selvä nasaalisesti (amplitudi 13) ja lähes sileä temporaalisesti.
+- Kiinni oleva verkkokalvo on vaalean punertava (`ATTACHED` = #fbe9e3). Irtauman alue rajataan siitä pois maskilla `rdOutMask`, joten raja erottuu kuten punainen/sininen-konventiossa. Irtauman alla pohja pysyy #fffdfa:na, jotta läpän `RD_TINT` täsmää.
+- Esimerkin sinisiä poimuviivoja ja selitetekstejä ei lisätty: poimut todettiin aiemmin sekaviksi (v0.7), ja selitteet tulevat jo alalaidan symboleista.
+
 ## Toteutettu (v0.15)
 
 - Repeämien muoto on säädettävissä. Hevosenkenkä: leveys `o.w` ja läpän pituus `o.fl` sinisistä pyöreistä kahvoista (`tw`, `tl`), 0,35–3 ×. Reikä ja operkuloitu: leveys `o.w` (soikio). Kahvat lasketaan leiman paikallisista koordinaateista (`loc`). Laserrajaus kasvaa repeämän mukana.

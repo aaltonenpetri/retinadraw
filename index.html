@@ -703,20 +703,26 @@ function vortexMarkup(){
   }
   return `<path d="${d}" fill="none" stroke="${col}" stroke-width="0.9" stroke-linecap="round"/>` + e;
 }
+/* Ora serrata (v0.16): kuten perinteisessä piirroskaaviossa, kaarevat poukamat ja terävät hampaat kohti
+   takanapaa. Nasaalisesti selvä sahalaita, temporaalisesti lähes sileä. */
 function oraD(){
   const nasal = state.eye==='OD' ? 90 : 270, z=[];
   for(let i=0;i<=1440;i++){
     const a=i*0.25, nas=Math.max(0,Math.cos(rad(a-nasal)));
-    const amp = 1.5 + 5*nas;                        // hammastus selvempi nasaalisesti
-    const tooth = Math.pow(Math.abs(Math.cos(rad(a)*24)), 10);   // kapeat hampaat kohti takanapaa
+    const amp = 2 + 11*Math.pow(nas,1.3);
+    const tooth = Math.pow(1-Math.abs(Math.sin(rad(a)*12)), 2.2);   // poukama oraan päin, kärki kohti takanapaa
     z.push(pol(a, R_ORA - amp*tooth));
   }
   return polyD(z,true);
 }
-function baseUnder(){
+const ATTACHED = '#fbe9e3';   // kiinni oleva verkkokalvo vaalean punertavana (perinteinen punainen = kiinni)
+function baseUnder(rds=[]){
   let s='';
   s += `<circle cx="${CX}" cy="${CY}" r="${R_PP}" fill="#f7f3ee" stroke="#c7c7cc" stroke-width="1.2"/>`;
-  s += `<path d="${oraD()}" fill="#fffdfa" stroke="#8e8e93" stroke-width="1.2" stroke-linejoin="round"/>`;
+  const od=oraD();
+  s += `<path d="${od}" fill="#fffdfa"/>`;
+  s += `<path d="${od}" fill="${ATTACHED}"${rds.length?' mask="url(#rdOutMask)"':''}/>`;
+  s += `<path d="${od}" fill="none" stroke="#8e8e93" stroke-width="1.2" stroke-linejoin="round"/>`;
   if(view.clock){
     let d='';
     for(let h=0;h<12;h++){ const a=h*30; d+=`M${P(pol(a,R_MAC+22))}L${P(pol(a,R_PP))}`; }
@@ -1309,7 +1315,7 @@ function render(opts={}){
         rdDefs(rds) + (view.real?bks.map(buckleGrad).join(''):'') + `</defs>`;
   s += `<rect x="0" y="0" width="1000" height="1200" fill="#ffffff"/>`;
   s += headerMarkup();
-  s += baseUnder();
+  s += baseUnder(rds);
   const bkm=`<g clip-path="url(#fundusClip)">${bks.map(buckleMarkup).join('')}</g>`;
   if(view.real) s += bkm;
   s += rdLayer(rds);
