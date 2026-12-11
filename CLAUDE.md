@@ -25,13 +25,19 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 | type | kentät | huom |
 |---|---|---|
 | `rd` | `pts[[x,y]]`, `total` | Ablaatio. Suljettu Catmull-Rom-käyrä, joka leikataan ora-ympyrään. Suonet muuttuvat sinisiksi `#rdClip`-clipPathin avulla. |
-| `stamp` | `kind, x, y, rot, s, autorot, span?` | Leimat: hevosenkenka, reika, operkuloitu, makulareika, verenvuoto, pigmentti, pvr, kryo, rajaus (laserrajaus, `span` 360/240) |
+| `stamp` | `kind, x, y, rot, s, autorot, span?, w?, fl?` | Leimat: hevosenkenka, reika, operkuloitu, makulareika, verenvuoto, pigmentti, pvr, kryo, rajaus (laserrajaus, `span` 360/240) |
 | `arc` | `kind, r, w, a1, a2` (a2>a1) | lattice, skiisi, jattirepeama, dialyysi, demarkaatio, laser, segmentti, cerclage (0–360) |
 | `path` | `pts, color, width, closed` | Vapaa kynä tai täyttöalue |
 | `text` | `x, y, tx?, ty?, text, color, size` | Kommentti, jossa valinnainen viiva kohteeseen |
 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
+
+## Toteutettu (v0.15)
+
+- Repeämien muoto on säädettävissä. Hevosenkenkä: leveys `o.w` ja läpän pituus `o.fl` sinisistä pyöreistä kahvoista (`tw`, `tl`), 0,35–3 ×. Reikä ja operkuloitu: leveys `o.w` (soikio). Kahvat lasketaan leiman paikallisista koordinaateista (`loc`). Laserrajaus kasvaa repeämän mukana.
+- Hevosenkengän läppä on irtauman sävyä (`RD_TINT` = #dde5f5) ilman reunaviivaa, joten tyvi sulautuu ympäröivään irtaumaan. Vain aukon sisäreuna (läpän vapaa reuna) on tummansininen.
+- Kahvat skaalautuvat näytön mukaan (`touchHandles`): kosketuslaitteella (`COARSE`) kahva on noin 11 px säde ja jokaisen alla on näkymätön ~48 px osuma-alue. Hiirellä osuma-alue on ~26 px.
 
 ## Toteutettu (v0.14)
 
