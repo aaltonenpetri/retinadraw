@@ -33,6 +33,10 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.17)
+
+- Makulan tila päätellään piirroksesta (`syncMacula`, `maculaOff`): kun irtauma on piirretty, otsikon ja tekstiyhteenvedon "Makula irti/kiinni" seuraa sitä, onko fovea jonkin irtauman sisällä (tai totaaliablaatio). Aiemmin otsikko jäi lisäyshetken arvoon, vaikka takarajaa vedettiin foveen yli. Ilman irtaumaa makulakentän voi asettaa käsin.
+
 ## Toteutettu (v0.16)
 
 - Piirteitä perinteisestä käsin piirretystä kaaviosta (Petrin esimerkkikuva): ora serratassa on kaarevat poukamat ja terävät hampaat kohti takanapaa (`oraD`). Sahalaita on selvä nasaalisesti (amplitudi 13) ja lähes sileä temporaalisesti.
