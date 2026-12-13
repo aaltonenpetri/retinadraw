@@ -1305,10 +1305,19 @@ function buckleWarp(bks){
 
 /* ---------- renderöinti ---------- */
 function visibleObjects(){ return state.objects.filter(o => view.plan || !PLAN.has(kindOf(o))); }
+/* Makulan tila otsikossa (v0.17): päätellään piirroksesta aina, kun irtauma on piirretty.
+   Makula irti, jos fovea on jonkin irtauman sisällä (tai totaaliablaatio), muuten kiinni. */
+function maculaOff(o){ return !!o.total || (o.pts && o.pts.length>2 && pointInPoly(CX,CY,o.pts)); }
+function syncMacula(rds, ui){
+  if(!rds.length) return;
+  const m = rds.some(maculaOff) ? 'irti' : 'kiinni';
+  if(state.header.macula!==m){ state.header.macula=m; if(ui) syncHeaderInputs(); }
+}
 function render(opts={}){
   const exp=!!opts.export;
   const vis=visibleObjects();
   const rds=vis.filter(o=>o.type==='rd'); rds.forEach(rdFromParam);
+  syncMacula(rds, !exp);
   const bks=vis.filter(o=>o.type==='arc' && (o.kind==='cerclage'||o.kind==='segmentti'));
   WARP=view.real?buckleWarp(bks):(p=>p); BULGE=view.real?buckleBulge(bks):null;
   let s=`<defs>${DEFS}<clipPath id="fundusClip"><circle cx="${CX}" cy="${CY}" r="${R_ORA}"/></clipPath>` +
@@ -1387,7 +1396,7 @@ function buildSummary(){
   const vis=visibleObjects(), found=[];
   for(const o of vis.filter(o=>o.type==='rd')){
     if(o.total){ found.push('Totaaliablaatio, makula irti.'); continue; }
-    const ext=rdExtent(o), mac=(o.param ? o.param.d>R_ORA : pointInPoly(CX,CY,o.pts)) ? 'makula irti' : 'makula kiinni';
+    const ext=rdExtent(o), mac=maculaOff(o) ? 'makula irti' : 'makula kiinni';
     found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
   }
   const stamps=vis.filter(o=>o.type==='stamp');
