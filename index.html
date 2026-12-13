@@ -75,6 +75,31 @@
   .widths button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
   .widths i{display:block;background:var(--label);border-radius:4px;width:14px}
 
+  /* työnkulun vaiheet ja ryhmät (v0.12) */
+  .step{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--label);color:#fff;
+    font-size:11px;font-weight:700;margin-right:2px;flex:none}
+  .card > h3{font-size:13px;font-weight:600;color:var(--label)}
+  .grp{font-size:11px;font-weight:600;color:var(--tertiary);text-transform:uppercase;letter-spacing:.5px;margin:6px 2px 2px}
+  .grp:first-of-type{margin-top:0}
+  .mini{font-size:11px;color:var(--secondary);margin-bottom:3px}
+
+  /* piirtotyökalut piirroksen yläpuolella */
+  .toolbar{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:4px;max-width:100%;flex-wrap:wrap;justify-content:center}
+  .tbtools{display:flex;gap:2px}
+  .tb{display:flex;align-items:center;gap:6px;border:0;background:transparent;border-radius:10px;padding:0 12px;height:38px;font-weight:500;color:var(--label);white-space:nowrap}
+  .tb:hover{background:var(--fill2)}
+  .tb.on{background:var(--blue-soft);color:var(--blue)}
+  .tb svg.i{width:19px;height:19px}
+  .toolbar .palette{margin:0;padding:0 6px 0 10px;border:0;border-left:1px solid var(--sep);border-radius:0}
+  .toolbar .palette.off{display:none}
+  /* irtauma (v0.13): vedetään suoraan piirroksen reunaa pitkin */
+  .rdhow{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .rdhow .howic{width:44px;height:44px;flex:none}
+  .rdhow b{display:block;font-size:13px;font-weight:600}
+  .rdhow small{display:block;color:var(--secondary);font-size:12px}
+  .rdrow{display:flex;align-items:center;gap:10px}
+  .rdrow .mini{margin:0;flex:none;width:44px}
+  .rdrow .seg{flex:1}
   /* ablaatiovalitsin */
   .rdbox{display:flex;gap:10px;align-items:center}
   #dial{width:118px;height:118px;flex:none;touch-action:none;cursor:pointer}
@@ -97,11 +122,12 @@
 
   /* piirtoalue */
   main{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0}
-  .canvaswrap{position:relative;width:100%;max-width:calc((100vh - 140px) / 1.2);min-width:280px;background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .canvaswrap{position:relative;width:100%;max-width:calc((100vh - 196px) / 1.2);min-width:280px;background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
   #svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
   .hint{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;box-shadow:var(--shadow);
     padding:7px 16px;font-size:12.5px;color:var(--secondary);max-width:100%;min-height:34px}
   .hint b{color:var(--label);font-weight:600}
+  .hint .tip{color:var(--secondary)}
   .hint .pos{color:var(--blue);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
   .hint .pos:empty{display:none}
   .hint .pos:before{content:"";display:inline-block;width:1px;height:12px;background:var(--sep);margin:0 10px -1px 0}
@@ -185,6 +211,14 @@
     main{order:-1}
     .brand span{display:none}
     .bar .lbl{display:none}
+    .tb span{display:none}
+    .tb{padding:0 10px}
+  }
+  @media (max-width:520px){
+    .bar{gap:4px;padding:0 8px}
+    .brand,.vsep,#redoBtn,.seg button small,#tplBtn svg.i:last-child{display:none}
+    .seg button{padding:4px 11px}
+    .pbtn{padding:7px 12px}
   }
 </style>
 </head>
@@ -213,50 +247,35 @@
 <div class="layout">
   <aside class="side" id="left">
     <section class="card">
-      <h3>Työkalut</h3>
-      <div class="tiles" id="baseTools"></div>
-      <div class="palette" id="palette"></div>
-    </section>
-
-    <section class="card">
-      <h3>Ablaatio <span class="sub">vedä kellotaululla</span></h3>
-      <div class="rdbox">
-        <svg id="dial" viewBox="-60 -60 120 120"></svg>
-        <div class="rdside">
-          <div class="rdlabel" id="rdLabel"></div>
-          <div><div style="font-size:11px;color:var(--secondary);margin-bottom:3px">Makula</div>
-          <div class="seg full" id="macSeg"><button data-mac="on" class="on">kiinni</button><button data-mac="off">irti</button></div></div>
-          <button class="pbtn" id="rdAdd" style="padding:6px 10px">Lisää</button>
-          <button class="ibtn blue" id="rdNew" style="display:none;justify-content:center;font-size:12px;min-height:24px;padding:2px 6px;margin-top:-4px">+ Lisää uusi alue</button>
-        </div>
+      <h3><span class="step">1</span>Irtauma</h3>
+      <div class="rdhow" id="rdHow">
+        <svg viewBox="-30 -30 60 60" class="howic"><circle r="22" fill="#fffdfa" stroke="#c7c7cc" stroke-width="1.2"/><path d="M-19.1,11 A22,22 0 0 1 11,-19.1" fill="none" stroke="#1f5fd6" stroke-width="5" stroke-linecap="round" opacity=".85"/><path d="M8,-24 L13,-19 L7,-15" fill="none" stroke="#1f5fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><b>Vedä piirroksen reunaa pitkin</b><small>esim. klo 8 → 1</small></div>
       </div>
-      <button class="linkbtn" data-tool="rdfree" id="rdFreeBtn"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M4 17c2.5-7 5.5-9.5 8-6.5s5 1 8-4.5" stroke-dasharray="2.6 2.6"/></svg>Tai piirrä irtauman raja vapaasti</button>
+      <div class="rdrow"><span class="mini">Makula</span>
+        <div class="seg full" id="macSeg"><button data-mac="on" class="on">kiinni</button><button data-mac="off">irti</button></div></div>
+      <div class="btnrow" style="margin-top:8px"><button class="sbtn" id="rdTotal">Koko kehä</button><button class="sbtn" data-tool="rdfree" id="rdFreeBtn">Vapaa raja</button></div>
     </section>
 
     <section class="card">
-      <h3>Repeämät ja löydökset <span class="sub">klikkaa pohjaan</span></h3>
-      <div class="tiles" id="stampTools"></div>
+      <h3><span class="step">2</span>Löydökset <span class="sub">klikkaa tai raahaa pohjaan</span></h3>
+      <div class="grp">Repeämät</div>
+      <div class="tiles" id="tearTools"></div>
+      <div class="grp">Muut</div>
+      <div class="tiles" id="findTools"></div>
     </section>
 
     <section class="card">
-      <h3>Kehän muutokset <span class="sub">vedä kehää pitkin</span></h3>
-      <div class="tiles" id="arcTools"></div>
-    </section>
-
-    <section class="card">
-      <h3>Leikkaussuunnitelma</h3>
+      <h3><span class="step">3</span>Leikkaussuunnitelma</h3>
       <div class="tiles" id="planTools"></div>
-    </section>
-
-    <section class="card">
-      <h3>Näytä</h3>
-      <div class="switchrow"><span>Kellotuntiviivat</span><label class="sw"><input type="checkbox" id="vClock" checked><span></span></label></div>
-      <div class="switchrow"><span>Vorteksilaskimot</span><label class="sw"><input type="checkbox" id="vVortex" checked><span></span></label></div>
-      <div class="switchrow"><span>Suunnitelmakerros</span><label class="sw"><input type="checkbox" id="vPlan" checked><span></span></label></div>
     </section>
   </aside>
 
   <main>
+    <div class="toolbar" id="drawBar" role="toolbar" aria-label="Piirtotyökalut">
+      <div id="baseTools" class="tbtools"></div>
+      <div class="palette" id="palette"></div>
+    </div>
     <div class="canvaswrap">
       <svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200" width="1000" height="1200"></svg>
       <div id="floatbar" role="toolbar" aria-label="Valitun kohteen toiminnot"></div>
@@ -265,13 +284,8 @@
   </main>
 
   <aside class="side" id="right">
-    <section class="card" id="selCard">
-      <h3>Valittu kohde</h3>
-      <div id="selBox"></div>
-    </section>
-
     <section class="card">
-      <h3>Tiedot kuvaan</h3>
+      <h3>Tiedot kuvaan <span class="sub">valinnainen</span></h3>
       <div class="form">
         <div class="row"><label for="hTitle">Otsikko</label><input type="text" id="hTitle" placeholder="Pohjapiirros" autocomplete="off"></div>
         <div class="row"><label for="hDate">Päivämäärä</label><input type="date" id="hDate"></div>
@@ -284,7 +298,7 @@
     </section>
 
     <section class="card">
-      <h3 style="justify-content:space-between">Tekstiyhteenveto <button class="ibtn blue" id="copyTxtBtn" style="min-height:24px;padding:2px 6px;font-size:12px">Kopioi</button></h3>
+      <h3 style="justify-content:space-between">Teksti merkintään <button class="ibtn blue" id="copyTxtBtn" style="min-height:24px;padding:2px 6px;font-size:12px">Kopioi</button></h3>
       <textarea id="summary" readonly></textarea>
     </section>
   </aside>
@@ -295,6 +309,11 @@
   <button class="mi" data-cmd="png"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Lataa PNG-kuva</button>
   <button class="mi" data-cmd="txt"><svg class="i" viewBox="0 0 24 24"><path d="M6 6h12M6 10h12M6 14h8M6 18h6"/></svg>Kopioi tekstiyhteenveto</button>
   <div class="mrow"><span>Kuvan leveys</span><div class="seg" id="expSeg"><button data-w="600">600</button><button data-w="800" class="on">800</button><button data-w="1200">1200</button></div></div>
+  <hr>
+  <div class="mh">Näytä piirroksessa</div>
+  <div class="mrow"><span>Kellotuntiviivat</span><label class="sw"><input type="checkbox" id="vClock" checked><span></span></label></div>
+  <div class="mrow"><span>Vorteksilaskimot</span><label class="sw"><input type="checkbox" id="vVortex" checked><span></span></label></div>
+  <div class="mrow"><span>Leikkaussuunnitelma</span><label class="sw"><input type="checkbox" id="vPlan" checked><span></span></label></div>
   <hr>
   <button class="mi" data-cmd="savetpl"><svg class="i" viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z"/><path d="M9 4v5h6V4M9 20v-6h6v6"/></svg>Tallenna omaksi malliksi…</button>
   <hr>
@@ -338,18 +357,18 @@ const NAMES = {
   juoste:'Subretinaalijuoste', rd:'Ablaatio', hevosenkenka:'Hevosenkenkärepeämä', reika:'Pyöreä reikä', operkuloitu:'Operkuloitu reikä',
   makulareika:'Makulareikä', verenvuoto:'Verenvuoto', pigmentti:'Pigmentti', pvr:'PVR-tähtipoimu',
   lattice:'Lattice', skiisi:'Retinoskiisi', jattirepeama:'Jättirepeämä', dialyysi:'Dialyysi',
-  demarkaatio:'Demarkaatioviiva', cerclage:'Cerclage', segmentti:'Segmenttiplombi', laser:'Laser', kryo:'Kryo',
+  demarkaatio:'Demarkaatioviiva', cerclage:'Cerclage', segmentti:'Segmenttiplombi', laser:'Laser', kryo:'Kryo', rajaus:'Laserrajaus',
   path:'Vapaa piirros', text:'Kommentti'
 };
 const SHORT = { juoste:'Subretin. juoste', hevosenkenka:'Hevosen­kenkä', reika:'Reikä', operkuloitu:'Operkuloitu', makulareika:'Makula­reikä',
   verenvuoto:'Veren­vuoto', pigmentti:'Pigmentti', pvr:'PVR', lattice:'Lattice', skiisi:'Skiisi', jattirepeama:'Jätti­repeämä',
-  dialyysi:'Dialyysi', demarkaatio:'Demar­kaatio', cerclage:'Cerclage', segmentti:'Segmentti', laser:'Laser', kryo:'Kryo' };
+  dialyysi:'Dialyysi', demarkaatio:'Demar­kaatio', cerclage:'Cerclage', segmentti:'Segmentti', laser:'Laser', kryo:'Kryo', rajaus:'Laser­rajaus' };
 const STAMPS = ['hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr'];
 const ARCS = ['lattice','skiisi','jattirepeama','dialyysi','demarkaatio'];
 const PLAN = new Set(['cerclage','segmentti','laser','kryo']);
 const ARC_W = { lattice:18, skiisi:44, jattirepeama:20, dialyysi:12, demarkaatio:4, laser:28, segmentti:80, cerclage:40 };
 const LEGEND_ORDER = ['rd','hevosenkenka','reika','operkuloitu','makulareika','verenvuoto','pigmentti','pvr','juoste',
-  'lattice','skiisi','jattirepeama','dialyysi','demarkaatio','cerclage','segmentti','laser','kryo'];
+  'lattice','skiisi','jattirepeama','dialyysi','demarkaatio','cerclage','segmentti','laser','rajaus','kryo'];
 
 /* ---------- tila ---------- */
 const state = { eye:'OD', header:{ title:'', date:todayISO(), macula:'', pvr:'', lens:'', tamp:'' }, objects:[] };
@@ -515,6 +534,7 @@ function awayNormal(A,B,ref){   // jänteen normaali, joka osoittaa poispäin ir
 }
 function bowPt(A,B,b,ref,t=0.5){ const {L,n}=awayNormal(A,B,ref), P=[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]; return [P[0]+n[0]*b*L, P[1]+n[1]*b*L]; }
 const DISC_WRAP = () => DISC_RY*1.12;
+const BOW_MIN = 0.09;   // reuna kaartuu aina vähintään näin paljon irtaumasta poispäin (osuus jänteestä)
 function discC(){ return [CX+(state.eye==='OD'?1:-1)*DISC_X, CY+DISC_Y]; }
 /* Takaraja kaartuu aina irtaumasta poispäin (kupera). Jos irtauma ulottuu papillaan, papilla jää kiinni
    ja syntyy kaksi itsenäisesti kaartuvaa reunaa: oralta papillaan ja papillalta oralle. */
@@ -542,7 +562,7 @@ function rdGeom1(P){
   const u=p=>{ const L=Math.hypot(p[0]-dc[0],p[1]-dc[1])||1; return [dc[0]+(p[0]-dc[0])/L*D, dc[1]+(p[1]-dc[1])/L*D]; };
   const Q1=u(E1), Q2=u(E2);
   const macOn = d<=R_ORA;
-  let b1=P.b1 ?? 0.14, b2=P.b2 ?? 0.14, edge, M1, M2, gaveUp=false;
+  let b1=Math.max(BOW_MIN, P.b1 ?? 0.14), b2=Math.max(BOW_MIN, P.b2 ?? 0.14), edge, M1, M2, gaveUp=false;
   for(let k=0;k<8;k++){
     M1=bowPt(E1,Q1,b1,ref,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref,P.t2??0.5);
     const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
@@ -554,7 +574,7 @@ function rdGeom1(P){
     edge=s1.concat(dist(mid(A))<dist(mid(B))?A:B, s2);
     if(P.b1!=null) break;
     const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
-    if(macOn && fin){ b1*=0.6; b2*=0.6; }                                  // makula kiinni: pienennä kaarta
+    if(macOn && fin && (b1>BOW_MIN || b2>BOW_MIN)){ b1=Math.max(BOW_MIN,b1*0.6); b2=Math.max(BOW_MIN,b2*0.6); }   // makula kiinni: pienennä kaarta, mutta reuna pysyy kuperana
     else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
     else break;
   }
@@ -664,43 +684,45 @@ function wobble(pts, amp, phase){
     const d=amp*Math.sin(phase + t*Math.PI*2.2)*Math.min(1,t*5);
     return [p[0]-ty/L*d, p[1]+tx/L*d]; });
 }
-/* vorteksilaskimot: ampulla (≈1,5 × 1 mm) ja hämähäkkimäiset tulohaarat suonikalvolla */
-/* Vorteksilaskimot taustan apuviivoina: ampulla sukkulamainen (~1,8 × 0,8 mm), noin 1,5–2 mm ekvaattorin
-   takana vinoissa kvadranteissa. Suonikalvon laskimohaarat kaartuvat viuhkana kohti ampullaa
-   pääosin takaa ja sivuilta (pyörremäinen kuvio). Ohuet, vaaleat viivat, jotta ne jäävät taustalle. */
+/* Vorteksilaskimot (v0.12): pelkkä symbolinen apuviiva, kuten ekvaattorin katkoviiva. Ampulla on ohut
+   soikea ääriviiva (~1,6 × 0,7 mm) noin 1,7 mm ekvaattorin takana vinoissa kvadranteissa, ja siihen
+   kaartuu neljä lyhyttä hiusviivaa takaa ja sivuilta. Ei täyttöä, jotta merkki jää taustalle. */
 function vortexMarkup(){
-  let s='';
-  const rand=rng(7), col='#b89a7e';
+  let d='', e='';
+  const col='#d1d1d6';
   for(const [a,spin] of [[45,1],[135,-1],[225,1],[315,-1]]){
-    const c=pol(a, R_EQ-1.7*MM), out=[Math.sin(rad(a)),-Math.cos(rad(a))], tg=[out[1]*-1,out[0]];
-    for(let k=0;k<7;k++){
-      // haarojen tulosuunta: takaa ja sivuilta (± 110° takanavan suunnasta)
-      const th=rad(180-110+k*220/6+(rand()-0.5)*14), dir=[out[0]*Math.cos(th)+tg[0]*Math.sin(th), out[1]*Math.cos(th)+tg[1]*Math.sin(th)];
-      const L=(3.2+rand()*2.2)*MM, sw=spin*(0.35+rand()*0.25), pts=[];
-      for(let j=0;j<=14;j++){ const t=1-j/14, ang=sw*t*t, ca=Math.cos(ang), sa=Math.sin(ang);
-        const d=[dir[0]*ca-dir[1]*sa, dir[0]*sa+dir[1]*ca];
-        pts.push([c[0]+d[0]*L*t+out[0]*0.9*MM*(1-t)*0, c[1]+d[1]*L*t]); }
-      s += `<path d="${taperD(pts,0.35,1.5)}" fill="${col}" fill-opacity="0.45"/>`;
+    const c=pol(a, R_EQ-1.7*MM), out=[Math.sin(rad(a)),-Math.cos(rad(a))], tg=[-out[1],out[0]];
+    for(const th0 of [-75,-25,25,75]){
+      const th=rad(180+th0), dir=[out[0]*Math.cos(th)+tg[0]*Math.sin(th), out[1]*Math.cos(th)+tg[1]*Math.sin(th)];
+      const r0=0.75*MM, L=2.6*MM, sw=spin*0.45, pts=[];
+      for(let j=0;j<=8;j++){ const t=j/8, rr=r0+(L-r0)*t, ang=sw*t*t, ca=Math.cos(ang), sa=Math.sin(ang);
+        const dd=[dir[0]*ca-dir[1]*sa, dir[0]*sa+dir[1]*ca]; pts.push([c[0]+dd[0]*rr, c[1]+dd[1]*rr]); }
+      d += crPath(pts,false);
     }
-    const rx=0.9*MM, ry=0.4*MM;
-    s += `<ellipse cx="${f(c[0])}" cy="${f(c[1])}" rx="${f(rx)}" ry="${f(ry)}" transform="rotate(${f(a-90)} ${f(c[0])} ${f(c[1])})" fill="${col}" fill-opacity="0.32" stroke="${col}" stroke-opacity="0.6" stroke-width="0.8"/>`;
+    e += `<ellipse cx="${f(c[0])}" cy="${f(c[1])}" rx="${f(0.8*MM)}" ry="${f(0.35*MM)}" transform="rotate(${f(a-90)} ${f(c[0])} ${f(c[1])})" fill="none" stroke="${col}" stroke-width="1.1"/>`;
   }
-  return s;
+  return `<path d="${d}" fill="none" stroke="${col}" stroke-width="0.9" stroke-linecap="round"/>` + e;
 }
+/* Ora serrata (v0.16): kuten perinteisessä piirroskaaviossa, kaarevat poukamat ja terävät hampaat kohti
+   takanapaa. Nasaalisesti selvä sahalaita, temporaalisesti lähes sileä. */
 function oraD(){
   const nasal = state.eye==='OD' ? 90 : 270, z=[];
   for(let i=0;i<=1440;i++){
     const a=i*0.25, nas=Math.max(0,Math.cos(rad(a-nasal)));
-    const amp = 1.5 + 5*nas;                        // hammastus selvempi nasaalisesti
-    const tooth = Math.pow(Math.abs(Math.cos(rad(a)*24)), 10);   // kapeat hampaat kohti takanapaa
+    const amp = 2 + 11*Math.pow(nas,1.3);
+    const tooth = Math.pow(1-Math.abs(Math.sin(rad(a)*12)), 2.2);   // poukama oraan päin, kärki kohti takanapaa
     z.push(pol(a, R_ORA - amp*tooth));
   }
   return polyD(z,true);
 }
-function baseUnder(){
+const ATTACHED = '#fbe9e3';   // kiinni oleva verkkokalvo vaalean punertavana (perinteinen punainen = kiinni)
+function baseUnder(rds=[]){
   let s='';
   s += `<circle cx="${CX}" cy="${CY}" r="${R_PP}" fill="#f7f3ee" stroke="#c7c7cc" stroke-width="1.2"/>`;
-  s += `<path d="${oraD()}" fill="#fffdfa" stroke="#8e8e93" stroke-width="1.2" stroke-linejoin="round"/>`;
+  const od=oraD();
+  s += `<path d="${od}" fill="#fffdfa"/>`;
+  s += `<path d="${od}" fill="${ATTACHED}"${rds.length?' mask="url(#rdOutMask)"':''}/>`;
+  s += `<path d="${od}" fill="none" stroke="#8e8e93" stroke-width="1.2" stroke-linejoin="round"/>`;
   if(view.clock){
     let d='';
     for(let h=0;h<12;h++){ const a=h*30; d+=`M${P(pol(a,R_MAC+22))}L${P(pol(a,R_PP))}`; }
@@ -750,16 +772,16 @@ const DEFS = `<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height
   <rect width="7" height="7" fill="#e5e5ea"/><line x1="0" y1="0" x2="0" y2="7" stroke="#636366" stroke-width="2.4"/></pattern>`;
 
 /* ---------- objektien piirto ---------- */
-/* PVR-tähtipoimu: kapenevat säteittäiset poimut, varjo + korostus, rypistynyt keskus */
+/* PVR-tähtipoimu: kapenevat säteittäiset poimut ja pieni keskus (tasainen kaaviotyyli) */
+const RD_TINT = '#dde5f5';   // irtauman sininen (#1f5fd6 15 % pohjan päällä) läpille
 const PVR_SVG = (()=>{
-  const r=rng(5); let sh='', hl='';
-  for(let i=0;i<8;i++){
-    const a=i*45+r()*18, L=14+r()*7, bend=(r()-0.5)*0.6, pts=[];
-    for(let j=0;j<=12;j++){ const t=j/12, aa=rad(a+bend*60*t); pts.push([Math.cos(aa)*L*t, Math.sin(aa)*L*t]); }
-    sh += `<path d="${taperD(pts,4.2,0.3)}" fill="#1e3a8a" fill-opacity="0.55"/>`;
-    hl += `<path d="${taperD(offsetPts(pts,-0.9),1.4,0.15)}" fill="#ffffff" fill-opacity="0.9"/>`;
+  const r=rng(5); let sh='';
+  for(let i=0;i<7;i++){
+    const a=i*360/7+r()*16, L=13+r()*5, bend=(r()-0.5)*0.5, pts=[];
+    for(let j=0;j<=10;j++){ const t=j/10, aa=rad(a+bend*50*t); pts.push([Math.cos(aa)*L*t, Math.sin(aa)*L*t]); }
+    sh += `<path d="${taperD(pts,3,0.4)}" fill="#1f5fd6"/>`;
   }
-  return sh + hl + `<circle r="3.6" fill="#1e3a8a" fill-opacity="0.7"/><circle cx="-0.9" cy="-0.9" r="1.3" fill="#fff" fill-opacity="0.8"/>`;
+  return sh + `<circle r="3" fill="#1f5fd6"/>`;
 })();
 /* subretinaalijuoste: haarautuva kellanvalkoinen nauha, pieni varjo alla */
 const JUOSTE_SVG = (()=>{
@@ -769,45 +791,61 @@ const JUOSTE_SVG = (()=>{
     `<path d="${taperD(pts,w0,w1)}" fill="#f4e4b8" stroke="#b8924d" stroke-width="0.9" stroke-linejoin="round"/>`;
   return band(main,4.2,2.4)+band(b1,3,1.6)+band(b2,2.8,1.4);
 })();
-function stampInner(k){
+/* Leimat (v0.12): yhtenäinen, tasainen kaaviotyyli. Repeämä = punainen täyttö + sininen reuna,
+   viivat 1,6–2, pyöristetyt kulmat, ei varjoja eikä korostuksia. −y osoittaa kohti oraa. */
+function stampInner(k, o){
   const R=C.red, B=C.blue;
   switch(k){
-    // Hevosenkenkärepeämä: U-reuna kärki taaksepäin (+y), avoin pää ja läppä kohti oraa (−y).
-    // Punainen = paljas alue läpän ympärillä, läppä vaalea sinireunainen kieleke.
-    case 'hevosenkenka': return `<path d="M-12,-15 C-13,-4 -9,9 0,13 C9,9 13,-4 12,-15 L7.5,-15 C7.5,-6 4.5,-0.5 0,1.5 C-4.5,-0.5 -7.5,-6 -7.5,-15 Z" fill="${R}" stroke="${B}" stroke-width="2" stroke-linejoin="round"/>` +
-      `<path d="M-7.5,-15 C-7.5,-6 -4.5,-0.5 0,1.5 C4.5,-0.5 7.5,-6 7.5,-15" fill="#dbe6fb" stroke="${B}" stroke-width="1.5" stroke-linejoin="round"/>`;
-    case 'reika': return `<circle r="7.5" fill="${R}" stroke="${B}" stroke-width="2.2"/>`;
-    case 'operkuloitu': return `<circle cy="4" r="7.5" fill="${R}" stroke="${B}" stroke-width="2.2"/><circle cy="-14" r="4.5" fill="none" stroke="${B}" stroke-width="1.8"/>`;
-    case 'makulareika': return `<circle r="11" fill="none" stroke="${B}" stroke-width="1.2" stroke-dasharray="2.2 2.2"/><circle r="6" fill="${R}" stroke="${B}" stroke-width="1.8"/>`;
-    case 'verenvuoto': return `<path d="M-13,-4 C-13,-13 2,-15 9,-9 C17,-4 15,7 6,11 C-4,15 -15,7 -13,-4Z" fill="#c81e1e" fill-opacity="0.85"/>`;
-    case 'pigmentti': return `<g fill="#1d1d1f"><circle cx="-8" cy="-4" r="3.2"/><circle cx="3" cy="-9" r="2.4"/><circle cx="9" cy="3" r="3.2"/><circle cx="-3" cy="7" r="2.7"/><circle cx="-13" cy="7" r="2"/></g>`;
+    // Hevosenkenkä: U-reuna kärki taaksepäin (+y), pyöristetyt sakarat; läppä kohti oraa (−y).
+    // Hevosenkenkä (v0.15): leveys o.w ja läpän pituus o.fl. Läppä on irtauman sinistä ja sen tyvi ilman reunaa,
+    // jolloin se yhdistyy ympäröivään irtaumaan; aukon reunat tummansiniset.
+    case 'hevosenkenka': { const W=(o&&o.w)||1, L=(o&&o.fl)||1;
+      const M=(x,y)=>`${f(x*W)},${f(y>-11 ? -11+(y+11)*L : y)}`;
+      const U=`M${M(-12,-11)} C${M(-12,0)} ${M(-7,11)} ${M(0,12.5)} C${M(7,11)} ${M(12,0)} ${M(12,-11)} C${M(12,-14.5)} ${M(6,-14.5)} ${M(6,-11)} C${M(6,-4.5)} ${M(3.5,-1)} ${M(0,0)} C${M(-3.5,-1)} ${M(-6,-4.5)} ${M(-6,-11)} C${M(-6,-14.5)} ${M(-12,-14.5)} ${M(-12,-11)} Z`;
+      const edge=`M${M(-6,-11)} C${M(-6,-4.5)} ${M(-3.5,-1)} ${M(0,0)} C${M(3.5,-1)} ${M(6,-4.5)} ${M(6,-11)}`;
+      return `<path d="${U}" fill="${R}" stroke="${B}" stroke-width="1.8" stroke-linejoin="round"/>` +
+        `<path d="${edge} C${M(6,-15.5)} ${M(-6,-15.5)} ${M(-6,-11)} Z" fill="${RD_TINT}"/>` +
+        `<path d="${edge}" fill="none" stroke="${B}" stroke-width="1.6" stroke-linecap="round"/>`; }
+    case 'reika': { const W=(o&&o.w)||1; return `<ellipse rx="${f(6.5*W)}" ry="6.5" fill="${R}" stroke="${B}" stroke-width="2"/>`; }
+    case 'operkuloitu': { const W=(o&&o.w)||1; return `<ellipse cy="4" rx="${f(6.5*W)}" ry="6.5" fill="${R}" stroke="${B}" stroke-width="2"/><ellipse cy="-11.5" rx="${f(5*W)}" ry="3.2" fill="${RD_TINT}" stroke="${B}" stroke-width="1.6"/>`; }
+    case 'makulareika': return `<circle r="11.5" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-opacity="0.55" stroke-width="1"/><circle r="5.5" fill="${R}" stroke="${B}" stroke-width="1.8"/>`;
+    case 'verenvuoto': return `<path d="M-12,-2 C-12,-10 -3,-13 4,-11 C11,-9 14,-2 12,5 C10,11 2,13 -4,11 C-10,9 -12,5 -12,-2Z" fill="${R}" fill-opacity="0.78" stroke="${R}" stroke-width="1"/>`;
+    case 'pigmentti': return `<g fill="#1d1d1f">${[[-7,-5,3],[1,-9,2],[8,-3,2.6],[4,5,3.1],[-4,6,2.2],[-11,3,1.6],[10,8,1.4],[-1,-1,1.4]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
     case 'pvr': return PVR_SVG;
     case 'juoste': return JUOSTE_SVG;
-    case 'kryo': return `<circle r="12.5" fill="#d8b98f" fill-opacity="0.45"/><circle r="12.5" fill="none" stroke="#6b4f33" stroke-width="1.2" stroke-dasharray="2.5 2"/>` +
-      `<g fill="#3b2a1c" fill-opacity="0.75"><circle cx="-4" cy="-3" r="1.6"/><circle cx="3.5" cy="-5" r="1.1"/><circle cx="5" cy="3" r="1.8"/><circle cx="-2" cy="5" r="1.2"/><circle cx="-7.5" cy="3" r="1"/><circle cx="1" cy="0" r="0.9"/></g>`;
+    // Laserrajaus repeämän ympärille: kaksi lomittaista pisterengasta. Osittaisessa rajauksessa aukko on kohti oraa (−y).
+    case 'rajaus': { const span=(o&&o.span)||360; let d='';
+      [[19,0],[24.5,0.5]].forEach(([r,off])=>{ const n=Math.round(2*Math.PI*r/7.5), st=360/n;
+        for(let i=0;i<n;i++){ const t=(i+off)*st; if(span<360){ const g=(360-span)/2; if(t<g || t>360-g) continue; }
+          d+=`<circle cx="${f(r*Math.sin(rad(t)))}" cy="${f(-r*Math.cos(rad(t)))}" r="1.9"/>`; } });
+      return `<g fill="#5a4130">${d}</g>`; }
+    case 'kryo': return `<circle r="12" fill="#c9a77c" fill-opacity="0.25" stroke="#7a5a3a" stroke-width="1.4"/>` +
+      `<g fill="#4a3526">${[[-4,-3,1.5],[4,-4,1.1],[3,4,1.6],[-3,5,1.1]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`;
   }
   return '';
 }
 function stampMarkup(o){
   // viivanpaksuus kasvaa leimaa hitaammin, jotta isot leimat eivät näytä kömpelöiltä
-  const k=Math.pow(o.s,-0.6), inner=stampInner(o.kind).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${f(w*k)}"`);
+  const k=Math.pow(o.s,-0.6), inner=stampInner(o.kind,o).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${f(w*k)}"`);
   const bz=BULGE && BULGE([o.x,o.y]);
   const tf = bz ? `translate(${f(o.x)} ${f(o.y)}) rotate(${f(bz.axis)}) scale(${f(bz.cross*100)/100} ${f(bz.along*100)/100}) rotate(${f(o.rot-bz.axis)}) scale(${f(o.s*100)/100})`
                : `translate(${f(o.x)} ${f(o.y)}) rotate(${f(o.rot)}) scale(${f(o.s*100)/100})`;
-  return `<g data-id="${o.id}" transform="${tf}"><circle r="20" fill="#fff" fill-opacity="0"/>${inner}</g>`;
+  const hit = o.kind==='rajaus' ? `<circle r="22" fill="none" stroke="#fff" stroke-opacity="0" stroke-width="10"/>` : `<circle r="20" fill="#fff" fill-opacity="0"/>`;
+  const hitR = 20*Math.max(1, o.w||1, (o.fl||1)*0.9);
+  return `<g data-id="${o.id}" transform="${tf}">${hit.replace('r="20"',`r="${f(hitR)}"`)}${inner}</g>`;
 }
 function arcMarkup(o){
   const {r,w,a1,a2}=o, B=C.blue, R=C.red;
   let s='';
   switch(o.kind){
     case 'lattice': {
-      s += `<path d="${bandD(r,w,a1,a2)}" fill="${B}" fill-opacity="0.06" stroke="${B}" stroke-width="1.8"/>`;
-      const step=(13/r)*180/Math.PI, h=w/2-3, d=step*0.38; let hd='', dots=''; let i=0;
+      s += `<path d="${bandD(r,w,a1,a2)}" fill="${B}" fill-opacity="0.05" stroke="${B}" stroke-width="1.6"/>`;
+      const step=(16/r)*180/Math.PI, h=w/2-4.5, d=step*0.3; let hd='', dots=''; let i=0;
       for(let t=a1+step*0.7; t<=a2-step*0.7+1e-6; t+=step, i++){
         hd += `M${P(pol(t-d,r-h))}L${P(pol(t+d,r+h))}M${P(pol(t+d,r-h))}L${P(pol(t-d,r+h))}`;
-        if(i%3===1){ const q=pol(t+step/2, r+(i%2?w/4:-w/4)); dots += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2" fill="#1d1d1f"/>`; }
+        if(i%3===1){ const q=pol(t+step/2, r+(i%2?w/4:-w/4)); dots += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="1.8" fill="#1d1d1f"/>`; }
       }
-      s += `<path d="${hd}" stroke="${B}" stroke-width="1.2" fill="none"/>` + dots;
+      s += `<path d="${hd}" stroke="${B}" stroke-width="1.1" stroke-linecap="round" fill="none"/>` + dots;
       break; }
     case 'skiisi':
       s += `<path d="${bandD(r,w,a1,a2)}" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-width="1.8" stroke-dasharray="6 5"/>`; break;
@@ -826,7 +864,7 @@ function arcMarkup(o){
       for(let k=0;k<rows;k++){
         const rr=r+(k-(rows-1)/2)*9, step=(11/rr)*180/Math.PI, off=(k%2)*step/2;
         for(let t=a1+off; t<=a2+1e-6; t+=step){ const q=pol(t,rr);
-          s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.7" fill="#5a4130" stroke="#2a1d14" stroke-width="0.7"/><circle cx="${f(q[0]-0.5)}" cy="${f(q[1]-0.5)}" r="1.1" fill="#ead9b8"/>`; }
+          s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="2.6" fill="#5a4130"/>`; }
       }
       break; }
     case 'segmentti':
@@ -860,15 +898,16 @@ function textMarkup(o){
   return `<g data-id="${o.id}">${s}</g>`;
 }
 function legendSym(k){
+  if(k==='rajaus') return `<g transform="scale(0.55)"><circle r="6" fill="#e0262b" stroke="#1f5fd6" stroke-width="2"/>${stampInner(k)}</g>`;
   if(STAMPS.includes(k) || k==='kryo') return `<g transform="scale(0.72)">${stampInner(k)}</g>`;
   const B=C.blue, R=C.red;
   switch(k){
     case 'rd': return `<rect x="-14" y="-9" width="28" height="18" rx="4" fill="${B}" fill-opacity="0.18" stroke="${B}" stroke-width="1.8"/>`;
-    case 'lattice': return `<rect x="-15" y="-7" width="30" height="14" rx="7" fill="none" stroke="${B}" stroke-width="1.8"/><path d="M-9,-4L-3,4M-3,-4L-9,4M3,-4L9,4M9,-4L3,4" stroke="${B}" stroke-width="1.2"/><circle r="1.8" fill="#1d1d1f"/>`;
+    case 'lattice': return `<rect x="-15" y="-7" width="30" height="14" rx="7" fill="${B}" fill-opacity="0.05" stroke="${B}" stroke-width="1.6"/><path d="M-9,-3.5L-4,3.5M-4,-3.5L-9,3.5M4,-3.5L9,3.5M9,-3.5L4,3.5" stroke="${B}" stroke-width="1.1" stroke-linecap="round"/><circle r="1.6" fill="#1d1d1f"/>`;
     case 'skiisi': return `<rect x="-15" y="-8" width="30" height="16" rx="8" fill="${B}" fill-opacity="0.12" stroke="${B}" stroke-width="1.8" stroke-dasharray="5 3"/>`;
     case 'jattirepeama': case 'dialyysi': return `<rect x="-15" y="-6" width="30" height="12" rx="6" fill="${R}" stroke="${B}" stroke-width="1.8"/>`;
     case 'demarkaatio': return `<path d="M-15,0L15,0" stroke="#1d1d1f" stroke-width="4" stroke-dasharray="0.1 7" stroke-linecap="round"/>`;
-    case 'laser': return [-10,0,10].map(x=>`<circle cx="${x}" r="3.4" fill="#4a3526" stroke="#2a1d14" stroke-width="0.8"/><circle cx="${x-0.6}" cy="-0.6" r="1.3" fill="#ead9b8"/>`).join('');
+    case 'laser': return [[-10,-4],[0,-4],[10,-4],[-5,4],[5,4]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#5a4130"/>`).join('');
     case 'segmentti': case 'cerclage': return `<rect x="-15" y="-7" width="30" height="14" rx="2" fill="#d9cbb8" stroke="#1d1d1f" stroke-opacity="0.6" stroke-width="1.2"/><rect x="-15" y="-2.5" width="30" height="3" fill="#fff" fill-opacity="0.9"/><rect x="-15" y="3" width="30" height="4" fill="#5b4a3a" fill-opacity="0.25"/>`;
   }
   return '';
@@ -884,13 +923,35 @@ function legendMarkup(vis){
   });
   return `<g pointer-events="none">${s}</g>`;
 }
+/* Kahvat näytön mittakaavassa (v0.15): pienellä näytöllä ja kosketuksella kahvat suurenevat ja
+   jokaisen alle tulee näkymätön ~48 px osuma-alue, joten sormella osuu helposti. */
+const COARSE = (()=>{ try{ return matchMedia('(pointer: coarse)').matches; }catch(_){ return false; } })();
+function touchHandles(str){
+  const w=svg.getBoundingClientRect().width||1000, upp=1000/w;
+  const k=Math.max(1, Math.min(3, (COARSE?11:8)*upp/8)), hit=Math.max(12, (COARSE?24:13)*upp);
+  let hits='';
+  str=str.replace(/<circle data-h="([^"]+)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/g,(m,h,x,y,r)=>{
+    hits+=`<circle data-h="${h}" cx="${x}" cy="${y}" r="${f(hit)}" fill="#fff" fill-opacity="0"/>`;
+    return `<circle data-h="${h}" cx="${x}" cy="${y}" r="${f(r*k)}"`; });
+  str=str.replace(/<rect data-h="([^"]+)" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"( rx="([\d.]+)")?/g,(m,h,x,y,wd,ht,_,rx)=>{
+    const cx=+x+wd/2, cy=+y+ht/2, W=wd*k, H=ht*k;
+    hits+=`<circle data-h="${h}" cx="${f(cx)}" cy="${f(cy)}" r="${f(hit)}" fill="#fff" fill-opacity="0"/>`;
+    return `<rect data-h="${h}" x="${f(cx-W/2)}" y="${f(cy-H/2)}" width="${f(W)}" height="${f(H)}"${rx!=null?` rx="${f(rx*k)}"`:''}`; });
+  return hits+str;
+}
 function selMarkup(o){
   const OR='#ff9500', hnd=(p,h)=>`<circle data-h="${h}" cx="${f(p[0])}" cy="${f(p[1])}" r="8" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:grab"/>`;
   const dash=`fill="none" stroke="${OR}" stroke-width="1.8" stroke-dasharray="5 4" pointer-events="none"`;
   switch(o.type){
     case 'stamp': {
-      const R=25*o.s, ps=[o.x+R*0.7071, o.y+R*0.7071], pr=pol2(o.x,o.y,o.rot,R+16), pe=pol2(o.x,o.y,o.rot,R);
-      return `<circle cx="${f(o.x)}" cy="${f(o.y)}" r="${f(R)}" ${dash}/>` +
+      const R=25*o.s*Math.max(1,o.w||1,(o.fl||1)*0.9), ps=[o.x+R*0.7071, o.y+R*0.7071], pr=pol2(o.x,o.y,o.rot,R+16), pe=pol2(o.x,o.y,o.rot,R);
+      const W=o.w||1, Lf=o.fl||1, loc=(lx,ly)=>{ const c=Math.cos(rad(o.rot)), sn=Math.sin(rad(o.rot)); return [o.x+o.s*(lx*c-ly*sn), o.y+o.s*(lx*sn+ly*c)]; };
+      const sq=(p,h,t)=>`<rect data-h="${h}" x="${f(p[0]-6)}" y="${f(p[1]-6)}" width="12" height="12" rx="6" fill="#fff" stroke="#007aff" stroke-width="2.5" style="cursor:move"><title>${t}</title></rect>`;
+      let extra='';
+      if(o.kind==='hevosenkenka') extra = sq(loc(12*W+3,-11+5*Lf),'tw','Repeämän leveys') + sq(loc(0,-11+23.5*Lf+4),'tl','Läpän pituus');
+      else if(o.kind==='reika') extra = sq(loc(6.5*W+4,0),'tw','Reiän leveys');
+      else if(o.kind==='operkuloitu') extra = sq(loc(6.5*W+4,4),'tw','Reiän leveys');
+      return `<circle cx="${f(o.x)}" cy="${f(o.y)}" r="${f(R)}" ${dash}/>` + extra +
         `<line x1="${f(pe[0])}" y1="${f(pe[1])}" x2="${f(pr[0])}" y2="${f(pr[1])}" stroke="${OR}" stroke-width="1.6" pointer-events="none"/>` +
         `<rect data-h="s" x="${f(ps[0]-7)}" y="${f(ps[1]-7)}" width="14" height="14" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:nwse-resize"><title>Muuta kokoa</title></rect>` +
         `<circle data-h="r" cx="${f(pr[0])}" cy="${f(pr[1])}" r="7" fill="${OR}" stroke="#fff" stroke-width="2" style="cursor:grab"><title>Käännä</title></circle>`; }
@@ -1254,7 +1315,7 @@ function render(opts={}){
         rdDefs(rds) + (view.real?bks.map(buckleGrad).join(''):'') + `</defs>`;
   s += `<rect x="0" y="0" width="1000" height="1200" fill="#ffffff"/>`;
   s += headerMarkup();
-  s += baseUnder();
+  s += baseUnder(rds);
   const bkm=`<g clip-path="url(#fundusClip)">${bks.map(buckleMarkup).join('')}</g>`;
   if(view.real) s += bkm;
   s += rdLayer(rds);
@@ -1274,7 +1335,7 @@ function render(opts={}){
   s += legendMarkup(vis);
   if(!exp){
     const so = selId && vis.find(o=>o.id===selId);
-    if(so) s += selMarkup(so);
+    if(so) s += touchHandles(selMarkup(so));
     s += previewMarkup();
   }
   svg.innerHTML = s;
@@ -1305,26 +1366,53 @@ function rdExtent(o){
   if(maxGap<40) return null;
   return [angs[(gi+1)%angs.length], angs[gi]];
 }
+/* Tiivis yhteenveto (v0.13): saman lajin löydökset yhdelle riville, kellotunnit kerran kukin. */
+const PLURAL = { hevosenkenka:'Hevosenkenkärepeämät', reika:'Pyöreät reiät', operkuloitu:'Operkuloidut reiät', verenvuoto:'Verenvuodot',
+  pigmentti:'Pigmenttiä', pvr:'PVR-tähtipoimuja', kryo:'Kryo', rajaus:'Laserrajaukset', juoste:'Subretinaalijuosteita' };
+const SING = { pigmentti:'Pigmenttiä', pvr:'PVR-tähtipoimu', rajaus:'Laserrajaus' };
+function hourOrder(hs){   // kellotunnit kehää pitkin alkaen suurimman aukon jälkeen: 11, 12 ja 1
+  const u=[...new Set(hs)].sort((a,b)=>a-b); if(u.length<2) return u;
+  let gi=0, mg=-1; u.forEach((h,i)=>{ const g=((u[(i+1)%u.length]-h)+12)%12 || 12; if(g>mg){ mg=g; gi=i; } });
+  return u.slice(gi+1).concat(u.slice(0,gi+1));
+}
+function joinFi(list){ return list.length<2 ? list.join('') : list.slice(0,-1).join(', ')+' ja '+list[list.length-1]; }
+function rangesFi(arcs){   // kaarien kellotuntivälit, päällekkäiset yhdistetään
+  const iv=arcs.map(o=>[norm(o.a1), norm(o.a1)+(o.a2-o.a1)]).sort((x,y)=>x[0]-y[0]), out=[];
+  for(const v of iv){ const l=out[out.length-1]; if(l && v[0]<=l[1]+15) l[1]=Math.max(l[1],v[1]); else out.push(v.slice()); }
+  return out.map(([x,y])=>{ const h1=hourStr(x), h2=hourStr(y); return h1===h2 ? `${h1}` : `${h1}–${h2}`; });
+}
 function buildSummary(){
   const h=state.header, lines=[];
   lines.push(`${state.eye} (${state.eye==='OD'?'oikea':'vasen'} silmä), pohjapiirros ${fmtDate(h.date)}${h.title?' – '+h.title:''}`);
   const vis=visibleObjects(), found=[];
   for(const o of vis.filter(o=>o.type==='rd')){
     if(o.total){ found.push('Totaaliablaatio, makula irti.'); continue; }
-    const ext=rdExtent(o), mac=pointInPoly(CX,CY,o.pts) ? 'makula irti' : 'makula kiinni';
-    const nm=o.bull?'Bulloottinen ablaatio':'Ablaatio';
-    found.push(ext ? `${nm} klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
+    const ext=rdExtent(o), mac=(o.param ? o.param.d>R_ORA : pointInPoly(CX,CY,o.pts)) ? 'makula irti' : 'makula kiinni';
+    found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
   }
-  for(const o of vis.filter(o=>o.type==='stamp')){
-    const q=toPolar(o.x,o.y);
-    if(o.kind==='makulareika' && q.r<R_MAC+20){ found.push('Makulareikä.'); continue; }
-    found.push(q.r<R_MAC ? `${NAMES[o.kind]} makula-alueella.` : `${NAMES[o.kind]} klo ${hourStr(q.a)}, ${zone(q.r)}.`);
+  const stamps=vis.filter(o=>o.type==='stamp');
+  if(stamps.some(o=>o.kind==='makulareika' && toPolar(o.x,o.y).r<R_MAC+20)) found.push('Makulareikä.');
+  const order=['hevosenkenka','reika','operkuloitu','verenvuoto','pigmentti','pvr','rajaus','kryo','juoste'];
+  for(const k of order){
+    const g=stamps.filter(o=>o.kind===k); if(!g.length) continue;
+    const mac=g.filter(o=>toPolar(o.x,o.y).r<R_MAC), per=g.filter(o=>toPolar(o.x,o.y).r>=R_MAC);
+    const hs=hourOrder(per.map(o=>hourStr(toPolar(o.x,o.y).a)));
+    const nm = g.length>1 ? PLURAL[k] : (SING[k]||NAMES[k]);
+    const parts=[]; if(hs.length) parts.push('klo '+joinFi(hs.map(String))); if(mac.length) parts.push('makula-alueella');
+    let extra='';
+    if(k==='rajaus'){ const p=g.filter(o=>(o.span||360)<360).length; if(p) extra = p===g.length ? ' (osittainen)' : ` (${p} osittainen)`; }
+    found.push(`${nm} ${joinFi(parts)}${extra}.`);
   }
-  for(const o of vis.filter(o=>o.type==='arc')){
-    if(o.kind==='cerclage'){ found.push('Cerclage.'); continue; }
-    const h1=hourStr(o.a1), h2=hourStr(o.a2), span = h1===h2 ? `klo ${h1}` : `klo ${h1}–${h2}`;
-    const z = ['lattice','skiisi','laser','segmentti'].includes(o.kind) ? `, ${zone(o.r)}` : '';
-    found.push(`${o.kind==='segmentti'?(o.radial?'Radiaalinen plombi':'Sirkulaarinen plombi'):NAMES[o.kind]} ${span}${z}.`);
+  for(const o of stamps.filter(o=>o.kind==='makulareika' && toPolar(o.x,o.y).r>=R_MAC+20)) found.push(`Reikä klo ${hourStr(toPolar(o.x,o.y).a)}.`);
+  const arcs=vis.filter(o=>o.type==='arc');
+  if(arcs.some(o=>o.kind==='cerclage')) found.push('Cerclage.');
+  const akinds=[['jattirepeama','Jättirepeämä'],['dialyysi','Dialyysi'],['lattice','Lattice'],['skiisi','Retinoskiisi'],['demarkaatio','Demarkaatioviiva'],
+    ['laser','Laser'],['seg_c','Sirkulaarinen plombi'],['seg_r','Radiaalinen plombi']];
+  for(const [k,nm] of akinds){
+    const g=arcs.filter(o=> k==='seg_c' ? (o.kind==='segmentti'&&!o.radial) : k==='seg_r' ? (o.kind==='segmentti'&&o.radial) : o.kind===k);
+    if(!g.length) continue;
+    const r = k==='seg_r' ? hourOrder(g.map(o=>hourStr(radAc(o)))).map(String) : rangesFi(g);
+    found.push(`${nm} klo ${joinFi(r)}.`);
   }
   for(const o of vis.filter(o=>o.type==='text')) found.push(`Huom: ${o.text}`);
   const extra=[]; if(h.macula && !found.some(t=>t.includes('makula'))) extra.push(`Makula ${h.macula}.`);
@@ -1376,7 +1464,20 @@ function mirrorObj(o){
     case 'text': o.x=mx(o.x); if(o.tx!=null) o.tx=mx(o.tx); break;
   }
 }
-function newStamp(k,x,y){ const q=toPolar(x,y); return {id:nid(), type:'stamp', kind:k, x:f(x), y:f(y), rot:q.r>15?f(q.a):0, s:lastSize[k]||1.3, autorot:true}; }
+const TEAR_KINDS = ['hevosenkenka','reika','operkuloitu','makulareika'];
+/* laserrajaus asettuu lähimmän repeämän ympärille (koko ja suunta repeämästä) */
+function placeStamp(k,x,y){
+  const o=newStamp(k,x,y);
+  if(k==='rajaus'){
+    let best=null, bd=60;
+    for(const t of state.objects) if(t.type==='stamp' && TEAR_KINDS.includes(t.kind)){ const d=Math.hypot(t.x-x,t.y-y); if(d<bd){ bd=d; best=t; } }
+    if(best){ o.x=best.x; o.y=best.y; o.rot=best.rot; o.s=best.s; o.autorot=best.autorot; }
+    o.span=360;
+  }
+  return o;
+}
+function rajausFor(t){ return {id:nid(), type:'stamp', kind:'rajaus', x:t.x, y:t.y, rot:t.rot, s:t.s, autorot:t.autorot, span:360}; }
+function newStamp(k,x,y){ const q=toPolar(x,y); return {id:nid(), type:'stamp', kind:k, x:f(x), y:f(y), rot:q.r>15?f(q.a):0, s:lastSize[k]||1.5, autorot:true}; }
 function duplicateSel(){
   const o=byId(selId); if(!o || o.type==='rd') return; pushUndo();
   const c={...clone(o), id:nid()};
@@ -1430,6 +1531,9 @@ function sizeSel(dir){
 function getPt(e){ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 function updateReadout(p){
   const q=toPolar(p.x,p.y);
+  if(!drag) svg.style.cursor = tool!=='select' ? 'crosshair' : inRing(q.r) ? 'grab' : 'default';
+  if(tool==='select' && inRing(q.r) && !drag){ $('readout').textContent=`klo ${hourStr(q.a)} · vedä reunaa pitkin: irtauma`; return; }
+  if(drag && drag.mode==='rdsweep'){ $('readout').textContent = rdSel.h1===rdSel.h2 ? 'koko kehä' : `irtauma klo ${rdSel.h1}–${rdSel.h2}`; return; }
   $('readout').textContent = q.r<=R_PP+10 ? (q.r<R_MAC*0.6 ? 'Fovea' : q.r<R_MAC ? 'Makula' : `klo ${hourStr(q.a)} · ${zone(q.r)}`) : '';
 }
 svg.addEventListener('pointerdown', e=>{
@@ -1443,13 +1547,16 @@ svg.addEventListener('pointerdown', e=>{
   if(tool==='select'){
     if(hEl && selId){ drag={mode:'handle', h:hEl.dataset.h, id:selId, snap, p0:p, orig:clone(byId(selId))}; hideFloat(); return; }
     if(oEl){ selId=oEl.dataset.id; const o=byId(selId);
-      drag={mode:'move', id:selId, snap, p0:p, pp0:toPolar(p.x,p.y), orig:clone(o)}; render(); return; }
+      const linked = o.type==='stamp' && o.kind!=='rajaus' ? state.objects.filter(r=>r.kind==='rajaus' && Math.hypot(r.x-o.x,r.y-o.y)<4).map(clone) : [];
+      drag={mode:'move', id:selId, snap, p0:p, pp0:toPolar(p.x,p.y), orig:clone(o), linked}; render(); return; }
+    const q0=toPolar(p.x,p.y);
+    if(inRing(q0.r)){ selId=null; drag={mode:'rdsweep', snap, start:q0.a, prev:q0.a, cum:0, repId:null, origParam:undefined, last:''}; render(); return; }
     selId=null; render(); return;
   }
   if(tool==='erase'){ if(oEl){ pushUndo(snap); removeObj(oEl.dataset.id); render(); } return; }
   if(tool.startsWith('stamp:')){
-    const k=tool.slice(6), q=toPolar(p.x,p.y);
-    const o=newStamp(k,p.x,p.y);
+    const k=tool.slice(6);
+    const o=placeStamp(k,p.x,p.y), q=toPolar(o.x,o.y);
     pushUndo(snap); state.objects.push(o); setTool('select'); selId=o.id;
     drag={mode:'move', id:o.id, snap:null, pushed:true, p0:p, pp0:q, orig:clone(o)}; render(); return;
   }
@@ -1474,7 +1581,9 @@ svg.addEventListener('pointermove', e=>{
     const o=byId(drag.id); if(!o) return;
     const dx=p.x-drag.p0.x, dy=p.y-drag.p0.y;
     if(!drag.pushed){ if(Math.hypot(dx,dy)<2) return; pushUndo(drag.snap); drag.pushed=true; }
-    moveObj(o, drag.orig, dx, dy, drag.pp0, toPolar(p.x,p.y)); render();
+    moveObj(o, drag.orig, dx, dy, drag.pp0, toPolar(p.x,p.y));
+    for(const l of drag.linked||[]){ const r=byId(l.id); if(r){ moveObj(r, l, dx, dy, drag.pp0, toPolar(p.x,p.y)); if(o.autorot) r.rot=o.rot; } }
+    render();
   } else if(drag.mode==='handle'){
     const o=byId(drag.id); if(!o) return;
     if(!drag.pushed){ pushUndo(drag.snap); drag.pushed=true; }
@@ -1485,6 +1594,11 @@ svg.addEventListener('pointermove', e=>{
     else if(h==='s'){ const d0=Math.hypot(drag.p0.x-o.x,drag.p0.y-o.y)||1, d1=Math.hypot(p.x-o.x,p.y-o.y);
       o.s=f(Math.min(4,Math.max(0.4,drag.orig.s*d1/d0))*100)/100; lastSize[o.kind]=o.s; }
     else if(h==='r'){ o.rot=f(toPolarAt(o.x,o.y,p.x,p.y)); o.autorot=false; }
+    else if(h==='tw'||h==='tl'){ const c=Math.cos(rad(o.rot)), sn=Math.sin(rad(o.rot)), dx=(p.x-o.x)/o.s, dy=(p.y-o.y)/o.s;
+      const lx=dx*c+dy*sn, ly=-dx*sn+dy*c;
+      if(h==='tw'){ const base = o.kind==='hevosenkenka' ? 12 : 6.5; o.w=Math.round(Math.min(3,Math.max(0.4,(Math.abs(lx)-(o.kind==='hevosenkenka'?3:4))/base))*100)/100; }
+      else o.fl=Math.round(Math.min(3,Math.max(0.35,(ly+11-4)/23.5))*100)/100;
+      for(const r of state.objects) if(r.kind==='rajaus' && Math.hypot(r.x-o.x,r.y-o.y)<4) r.s=o.s*Math.max(1,(o.w||1)*0.9,(o.fl||1)*0.8); }
     else if(h==='w'){ o.w = isRadial(o) ? f(Math.min(220,Math.max(10,2*Math.abs(dAng(radAc(o),q.a))*Math.PI/180*q.r)))
                                        : f(Math.min(220,Math.max(4,2*Math.abs(q.r-o.r)))); }
     else if(h==='len'){ o.len=f(Math.min(420,Math.max(30,2*Math.abs(q.r-o.r)))); }
@@ -1494,7 +1608,7 @@ svg.addEventListener('pointermove', e=>{
       rdFromParam(o); }
     else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,g.ref);
       const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
-      o.param[h==='pb1'?'b1':'b2']=f(Math.max(0.02,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
+      o.param[h==='pb1'?'b1':'b2']=f(Math.max(BOW_MIN,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
       o.param[h==='pb1'?'t1':'t2']=f(Math.max(0.15,Math.min(0.85,t))*100)/100; rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
@@ -1502,6 +1616,8 @@ svg.addEventListener('pointermove', e=>{
       P.d=f(Math.max(25,Math.min(R_ORA+260,P.d))); rdFromParam(o); }
     else if(h[0]==='v'){ const i=+h.slice(1); if(o.pts[i]) o.pts[i]=[f(p.x),f(p.y)]; }
     render();
+  } else if(drag.mode==='rdsweep'){
+    sweepMove(drag, toPolar(p.x,p.y).a);
   } else if(drag.mode==='arcnew'){
     const o=byId(drag.id), a=toPolar(p.x,p.y).a;
     drag.cum+=dAng(drag.prev,a); drag.prev=a;
@@ -1515,6 +1631,10 @@ svg.addEventListener('pointermove', e=>{
 function endPointer(e){
   if(!drag) return;
   const d=drag; drag=null;
+  if(d.mode==='rdsweep'){
+    if(!d.repId && !d.refused) toast('Vedä reunaa pitkin vähintään yhden kellotunnin verran');
+    render(); return;
+  }
   if(d.mode==='arcnew'){
     const o=byId(d.id);
     if(o && o.a2-o.a1<6){ o.a1=d.start-15; o.a2=d.start+15; }
@@ -1568,7 +1688,7 @@ function rdH(e,h1,h2,macOff,rPost){ const [a1,a2]=mirA(e,...hrs(h1,h2)); const r
   if(r.total) return {type:'rd', pts:r.pts, total:true};
   const param={a1, a2, am:(a1+a2)/2, d: rPost ? R_ORA-rPost : rdDefaultDepth(a2-a1,macOff)};
   return {type:'rd', param, pts:rdParamPts(param), total:false}; }
-function stampH(e,k,h,r){ let a=h*30; if(e==='OS') a=norm(360-a); const [x,y]=pol(a,r); return {type:'stamp', kind:k, x:f(x), y:f(y), rot:a, s:1.3, autorot:true}; }
+function stampH(e,k,h,r){ let a=h*30; if(e==='OS') a=norm(360-a); const [x,y]=pol(a,r); return {type:'stamp', kind:k, x:f(x), y:f(y), rot:a, s:1.5, autorot:true}; }
 function arcH(e,k,h1,h2,r,w){ const [a1,a2]=mirA(e,...hrs(h1,h2)); return {type:'arc', kind:k, r, w:w||ARC_W[k], a1, a2}; }
 const R_PRE = Math.round((R_EQ+R_ORA)/2);        // ekvaattorin ja oran välissä
 const TEMPLATES = [
@@ -1712,55 +1832,70 @@ function openMenu(btn){
   m.style.left=Math.max(8, Math.min(window.innerWidth-w-8, r.left))+'px';
 }
 
-/* ---------- ablaation kellotaulu ---------- */
-function dialRender(){
-  const R=40, s=state.eye==='OD'?1:-1;
-  let h='';
-  h += `<circle r="${R}" fill="#fffdfa" stroke="#d1d1d6" stroke-width="1"/>`;
-  const a1=rdSel.h1*30; let a2=rdSel.h2*30; if(a2<=a1) a2+=360;
-  const span=a2-a1, total=span>=360;
-  const pt=(a,r)=>[f(r*Math.sin(rad(a))), f(-r*Math.cos(rad(a)))];
-  if(total) h += `<circle r="${R}" fill="${C.blue}" fill-opacity="0.18" stroke="${C.blue}" stroke-width="2"/>`;
-  else {
-    // sama muoto kuin piirroksessa (kupera takaraja, papilla kiinni), pienennettynä
-    const P={a1, a2, am:(a1+a2)/2, d:rdDefaultDepth(span, rdSel.macOff)};
-    const k=R/R_ORA, sc=q=>{ const pp=toPolar(q[0],q[1]), r=Math.min(pp.r,R_ORA); return pt(pp.a, r*k); };
-    const g=rdGeom(P), ora=[], n=Math.max(2,Math.ceil(span/10));
-    for(let i=0;i<=n;i++) ora.push(pt(a1+span*i/n,R));
-    const pts=ora.concat(g.edge.slice().reverse().map(sc));
-    h += `<path d="M${pts.map(q=>q.join(',')).join('L')}Z" fill="${C.blue}" fill-opacity="0.18" stroke="${C.blue}" stroke-width="1.4" stroke-linejoin="round"/>`;
-  }
-  for(let i=1;i<=12;i++){ const [x,y]=pt(i*30,R+11), [tx,ty]=pt(i*30,R-4), [tx2,ty2]=pt(i*30,R);
-    const on = !total && (i===rdSel.h1 || i===rdSel.h2);
-    h += `<line x1="${tx}" y1="${ty}" x2="${tx2}" y2="${ty2}" stroke="#c7c7cc" stroke-width="1"/>`;
-    h += `<text x="${x}" y="${y}" font-size="${on?10.5:9}" font-weight="${on?700:500}" fill="${on?C.blue:'#8e8e93'}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}">${i}</text>`; }
-  h += `<circle r="1.6" fill="#a8743f"/><ellipse cx="${s*7}" cy="-0.8" rx="2.3" ry="2.6" fill="#f7deb0" stroke="#d29a5c" stroke-width="0.7"/>`;
-  if(!total){ for(const a of [a1,a2]){ const [x,y]=pt(a,R); h += `<circle cx="${x}" cy="${y}" r="4.2" fill="#fff" stroke="${C.blue}" stroke-width="1.8"/>`; } }
-  $('dial').innerHTML=h;
-  $('rdLabel').innerHTML = total ? `Koko kehä<small>totaaliablaatio</small>` : `klo ${rdSel.h1}–${rdSel.h2}<small>${Math.round(span/30)} kellotuntia</small>`;
+/* ---------- irtauman merkintä piirroksen reunalta (v0.13) ----------
+   Kellotaulu-paneeli poistettu: irtauma vedetään suoraan piirroksen kellotuntikehää pitkin
+   (oran ulkopuolinen rengas). Veto napsahtaa kokonaisiin kellotunteihin ja irtauma näkyy heti. */
+function dialTarget(){ const o=selId&&byId(selId); return o && o.type==='rd' ? o : null; }
+const inRing = r => r>R_ORA+4 && r<R_NUM+34;
+function dialRender(){   // päivittää irtauma-kortin tilan
+  document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', (b.dataset.mac==='off')===!!rdSel.macOff));
 }
-function dialSetup(){
-  const dial=$('dial'); let dd=null;
-  const hourAt=e=>{ const r=dial.getBoundingClientRect(); const x=e.clientX-(r.left+r.width/2), y=e.clientY-(r.top+r.height/2);
-    let a=Math.atan2(x,-y)*180/Math.PI; if(a<0) a+=360; return {a, h:(Math.round(a/30)%12)||12}; };
-  dial.addEventListener('pointerdown',e=>{ e.preventDefault(); try{dial.setPointerCapture(e.pointerId);}catch(_){}
-    const q=hourAt(e);
-    // tartu lähimpään päätepisteeseen, jos klikattiin sen lähelle; muuten aloita uusi väli
-    const near=h=>Math.min(Math.abs(norm(h*30-q.a)),360-Math.abs(norm(h*30-q.a)))<16;
-    if(near(rdSel.h2)) dd={end:'h2'}; else if(near(rdSel.h1)) dd={end:'h1'};
-    else { rdSel.h1=q.h; rdSel.h2=q.h; dd={end:'h2', fresh:true, prev:q.a, cum:0, start:q.h}; }
-    dialRender(); });
-  dial.addEventListener('pointermove',e=>{ if(!dd) return; const q=hourAt(e);
-    if(dd.fresh){ dd.cum+=dAng(dd.prev,q.a); dd.prev=q.a; const steps=Math.round(dd.cum/30);
-      if(steps>=0){ rdSel.h1=dd.start; rdSel.h2=((dd.start+steps-1)%12+12)%12+1; }
-      else { rdSel.h2=dd.start; rdSel.h1=((dd.start+steps-1)%12+12)%12+1; }
-      if(Math.abs(steps)>=12){ rdSel.h1=12; rdSel.h2=12; }
-    } else rdSel[dd.end]=q.h;
-    dialRender(); });
-  const up=()=>{ if(dd && dd.fresh && rdSel.h1===rdSel.h2 && Math.abs(dd.cum)<180){ rdSel.h1=dd.start; rdSel.h2=(dd.start+2)%12+1; } dd=null; dialRender(); };
-  dial.addEventListener('pointerup',up); dial.addEventListener('pointercancel',up);
+/* rakentaa irtauman tuntivalinnasta (rdSel); korvaa valitun tai lisää uuden */
+function dialApply(dd){
+  const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
+  o.bull = isSuperior(o);
+  if(o.param) skewToBreaks(o);
+  const rep = dd && dd.repId ? byId(dd.repId) : dialTarget();
+  if(rep){
+    const op=dd && dd.origParam !== undefined ? dd.origParam : rep.param;
+    if(o.param && op && (op.d>R_ORA)===!!rdSel.macOff){ o.param.d=op.d; rdFromParam(o); }
+    if(dd){ if(!dd.pushed){ pushUndo(dd.snap); dd.pushed=true; } } else pushUndo();
+    state.objects=state.objects.map(x=>x===rep ? {...o, id:rep.id} : x); selId=rep.id;
+  } else putRD(o, dd && dd.snap);
+  state.header.macula = (rdSel.macOff||o.total) ? 'irti' : 'kiinni'; syncHeaderInputs();
+  if(tool!=='select') setTool('select');
+  render();
 }
-
+/* reunaveto: drag = {mode:'rdsweep', start, prev, cum, repId} */
+function sweepMove(d, a){
+  d.cum+=dAng(d.prev,a); d.prev=a;
+  const steps=Math.round(d.cum/30), hs=(Math.round(norm(d.start)/30)%12)||12;
+  if(Math.abs(steps)<1) return;
+  if(steps>0){ rdSel.h1=hs; rdSel.h2=((hs+steps-1)%12+12)%12+1; } else { rdSel.h2=hs; rdSel.h1=((hs+steps-1)%12+12)%12+1; }
+  if(Math.abs(steps)>=12){ rdSel.h1=12; rdSel.h2=12; }
+  const k=rdSel.h1+'-'+rdSel.h2; if(k===d.last || d.refused) return; d.last=k;
+  if(!d.repId){
+    const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
+    o.bull=isSuperior(o); if(o.param) skewToBreaks(o);
+    putRD(o, d.snap);
+    if(byId(o.id)){ d.repId=o.id; d.pushed=true; state.header.macula=(rdSel.macOff||o.total)?'irti':'kiinni'; syncHeaderInputs(); }
+    else d.refused=true;
+    render();
+  } else dialApply(d);
+}
+/* nesteen kulku: repeämän meridiaanilla irtauma on laajin, joten takarajan kärki siirtyy kohti repeämää */
+function skewToBreaks(o){
+  const P=o.param; rdFromParam(o);
+  const br=breaksIn(o); if(!br.length) return;
+  let sx=0, sy=0; br.forEach(a=>{ sx+=Math.sin(rad(a)); sy+=Math.cos(rad(a)); });
+  const ab=norm(Math.atan2(sx,sy)*180/Math.PI); let off=norm(ab-P.a1); if(off>P.a2-P.a1) return;
+  P.am = P.am + (P.a1+off-P.am)*0.4; rdFromParam(o);
+}
+/* irtauma repeämästä nesteen luonnollisen kulun mukaan (Lincoffin säännöt käänteisesti):
+   yläosan repeämästä neste valuu alas samalla puolella, ja repeämä jää 1–1,5 h ylemmän rajan alle. */
+function rdFromBreak(t){
+  const a=toPolar(t.x,t.y).a, c=Math.cos(rad(a)), sd=Math.sin(rad(a))>=0?1:-1;
+  let a1, a2, k=1;
+  if(Math.abs(dAng(a,0))<=20){ a1=a-75; a2=a+75; }
+  else if(c>-0.5){ if(sd>0){ a1=a-45; a2=Math.min(195,a+95); } else { a1=Math.max(165,a-95); a2=a+45; } }
+  else if(Math.abs(Math.sin(rad(a)))<0.17){ a1=a-60; a2=a+60; k=0.8; }
+  else { if(sd>0){ a1=a-45; a2=200; } else { a1=160; a2=a+45; } k=0.8; }
+  const n=norm(a1), sp=a2-a1; a1=n; a2=n+sp;
+  const param={a1, a2, am:(a1+a2)/2, d:f(rdDefaultDepth(sp,false)*k)};
+  const o={id:nid(), type:'rd', param, pts:rdParamPts(param), total:false};
+  o.bull=isSuperior(o); skewToBreaks(o);
+  return o;
+}
 /* ---------- pikatyökalurivi ---------- */
 const FI = {
   minus:'<path d="M6 12h12"/>', plus:'<path d="M12 6v12M6 12h12"/>',
@@ -1777,6 +1912,13 @@ function positionFloat(o){
   let h='';
   if(o.type!=='rd') h += fb('smaller','minus', o.type==='arc'?'Kapeampi ( - )':'Pienempi ( - )') + fb('bigger','plus', o.type==='arc'?'Leveämpi ( + )':'Isompi ( + )') + '<i></i>';
   if(o.type==='stamp') h += fb('rotR','rot','Käännä 15° (R)');
+  if(o.type==='stamp' && TEAR_KINDS.includes(o.kind) && !state.objects.some(x=>x.kind==='rajaus' && Math.hypot(x.x-o.x,x.y-o.y)<4))
+    h += `<button data-act="rajaa" title="Lisää laserrajaus tämän repeämän ympärille">Laserrajaus</button>`;
+  if(o.type==='stamp' && ['hevosenkenka','reika','operkuloitu'].includes(o.kind) && !state.objects.some(r=>r.type==='rd' && (r.total || pointInPoly(o.x,o.y,r.pts))))
+    h += `<button data-act="rdbreak" title="Lisää irtauma, joka leviää tästä repeämästä nesteen luonnollisen kulun mukaan (Lincoff)">Irtauma tästä</button>`;
+  if(o.type==='stamp' && o.kind==='rajaus'){ const on='background:rgba(255,255,255,.22);font-weight:600', off='opacity:.7', full=(o.span||360)>=360;
+    h += `<i></i><button data-act="span360" style="${full?on:off}" title="Rajaus koko repeämän ympäri">Ympäri</button>` +
+         `<button data-act="span240" style="${full?off:on}" title="Rajaus avoin oraan päin – käännä aukko kääntökahvasta">Osittain</button>`; }
   if(o.type==='arc' && o.kind==='segmentti'){ const on='background:rgba(255,255,255,.22);font-weight:600', off='opacity:.7';
     h += `<button data-act="${o.radial?'radial':''}" title="Kehän suuntainen plombi" style="${o.radial?off:on}">Sirkulaarinen</button>` +
          `<button data-act="${o.radial?'':'radial'}" title="Säteen suuntainen plombi" style="${o.radial?on:off}">Radiaalinen</button><i></i>`; }
@@ -1816,7 +1958,7 @@ function endTileDrag(e){
   const r=svg.getBoundingClientRect();
   if(e.type==='pointerup' && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom){
     const p=getPt(e); if(toPolar(p.x,p.y).r>R_PP+20){ toast('Pudota leima pohjan sisäpuolelle'); return; }
-    pushUndo(); const o=newStamp(td.kind,p.x,p.y); state.objects.push(o); setTool('select'); selId=o.id; render();
+    pushUndo(); const o=placeStamp(td.kind,p.x,p.y); state.objects.push(o); setTool('select'); selId=o.id; render();
   }
 }
 document.addEventListener('pointerup', endTileDrag);
@@ -1831,7 +1973,7 @@ const ICONS = {
   text:'<path d="M4.5 5.5h15v10.5H10l-4.5 3.5V16h-1z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/>',
 };
 const HINTS = {
-  select:'<b>Vinkki:</b> raahaa löydös suoraan paneelista paikalleen. Valitun kohteen kokoa muutetaan kulmakahvasta tai näppäimillä + ja −.',
+  select:'Klikkaa kohdetta muokataksesi sitä. Löydöksen voi myös raahata paneelista suoraan paikalleen.',
   pen:'<b>Kynä:</b> piirrä vapaasti. Väri valitaan työkalujen alta.',
   area:'<b>Täyttöalue:</b> rajaa alue vetämällä – se täytetään valitulla värillä.',
   erase:'<b>Kumi:</b> klikkaa poistettavaa kohdetta.',
@@ -1841,26 +1983,35 @@ const HINTS = {
 };
 function hintFor(t){
   if(HINTS[t]) return HINTS[t];
+  if(t==='stamp:rajaus') return '<b>Laserrajaus:</b> klikkaa repeämää, niin rajaus asettuu sen ympärille. Valitse sitten Ympäri tai Osittain.';
   if(t.startsWith('stamp:')) return `<b>${NAMES[t.slice(6)]}:</b> klikkaa pohjaan. Leima kääntyy itsestään kohti oraa.`;
   if(t.startsWith('arc:')) return `<b>${NAMES[t.slice(4)]}:</b> vedä kehän suuntaisesti. Etäisyys keskeltä määrää sijainnin.`;
   return '';
 }
 function iconSvg(inner, vb='-20 -20 40 40'){ return `<svg viewBox="${vb}">${inner}</svg>`; }
 function tile(toolId, icon, label, title){ return `<button class="tile" data-tool="${toolId}" title="${esc(title||label)}"><span class="ic">${icon}</span>${label}</button>`; }
+const TEARS = ['stamp:hevosenkenka','stamp:reika','stamp:operkuloitu','arc:jattirepeama','arc:dialyysi','stamp:makulareika'];
+const OTHERS = ['arc:lattice','arc:skiisi','arc:demarkaatio','stamp:verenvuoto','stamp:pigmentti','stamp:pvr'];
+function toolTile(t){
+  const [typ,k]=t.split(':');
+  return typ==='stamp' ? tile(t, iconSvg(stampInner(k),'-15 -15 30 30'), SHORT[k], NAMES[k]) : tile(t, iconSvg(legendSym(k),'-18 -18 36 36'), SHORT[k], NAMES[k]+' – vedä kehää pitkin');
+}
 function buildToolButtons(){
   const bi=k=>`<svg class="i" viewBox="0 0 24 24">${ICONS[k]}</svg>`;
+  const tb=(t,ic,label,title)=>`<button class="tb" data-tool="${t}" title="${esc(title)}">${bi(ic)}<span>${label}</span></button>`;
   $('baseTools').innerHTML =
-    tile('select',bi('select'),'Valitse','Valitse ja siirrä (V)') + tile('pen',bi('pen'),'Kynä','Kynä (P)') + tile('area',bi('area'),'Alue','Täyttöalue (A)') +
-    tile('text',bi('text'),'Kommentti','Kommentti nuolella (T)') + tile('erase',bi('erase'),'Kumi','Kumi (E)');
-  $('stampTools').innerHTML = STAMPS.map(k=>tile('stamp:'+k, iconSvg(stampInner(k)), SHORT[k], NAMES[k])).join('');
+    tb('select','select','Valitse','Valitse ja siirrä (V)') + tb('pen','pen','Kynä','Vapaa piirto (P)') + tb('area','area','Alue','Täyttöalue (A)') +
+    tb('text','text','Teksti','Kommentti nuolella (T)') + tb('erase','erase','Kumi','Poista kohde klikkaamalla (E)');
+  $('tearTools').innerHTML = TEARS.map(toolTile).join('');
+  $('findTools').innerHTML = OTHERS.map(toolTile).join('');
   const hatch=s=>s.replace(/url\(#hatch\)/g,'#d1d1d6');
-  $('arcTools').innerHTML = ARCS.map(k=>tile('arc:'+k, iconSvg(legendSym(k),'-18 -18 36 36'), SHORT[k], NAMES[k])).join('');
   $('planTools').innerHTML =
     `<button class="tile" id="cerclageBtn" title="Lisää cerclage koko kehälle"><span class="ic">${iconSvg(hatch(legendSym('cerclage')),'-18 -18 36 36')}</span>Cerclage</button>` +
     tile('arc:segmentti', iconSvg(hatch(legendSym('segmentti')),'-18 -18 36 36'), 'Sirkulaarinen', 'Sirkulaarinen (kehän suuntainen) plombi') +
-    tile('radial', iconSvg(`<g transform="rotate(90)">${legendSym('segmentti')}</g>`,'-18 -18 36 36'), 'Radiaalinen', 'Radiaalinen plombi') +
+    tile('radial', iconSvg(`<g transform="rotate(90)">${hatch(legendSym('segmentti'))}</g>`,'-18 -18 36 36'), 'Radiaalinen', 'Radiaalinen plombi') +
     tile('arc:laser', iconSvg(legendSym('laser'),'-18 -18 36 36'), 'Laser') +
-    tile('stamp:kryo', iconSvg(stampInner('kryo')), 'Kryo');
+    tile('stamp:rajaus', iconSvg(legendSym('rajaus'),'-16 -16 32 32'), 'Laserrajaus', 'Laserrajaus repeämän ympärille – klikkaa repeämää') +
+    tile('stamp:kryo', iconSvg(stampInner('kryo'),'-15 -15 30 30'), 'Kryo');
   buildPalette();
 }
 function buildPalette(){
@@ -1871,8 +2022,29 @@ function setTool(t){
   tool=t;
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on', b.dataset.tool===t));
   svg.style.cursor = t==='select' ? 'default' : 'crosshair';
-  $('hintText').innerHTML = hintFor(t);
-  if(t!=='select'){ selId=null; render(); }
+  if(t!=='select'){ selId=null; render(); } else updateHint();
+}
+/* paletti näkyy vain, kun sitä voi käyttää (asteittainen paljastaminen) */
+function updatePalette(o){
+  const show=['pen','area','text'].includes(tool) || (o && (o.type==='path'||o.type==='text'));
+  $('palette').classList.toggle('off', !show);
+}
+/* vihjepalkki kertoo aina tilanteen: valittu kohde, aktiivinen työkalu tai seuraava askel */
+function updateHint(){
+  const o=selId && byId(selId);
+  let h='';
+  if(o){
+    const w=selWhere(o), nm=NAMES[kindOf(o)]||'Kohde';
+    const tip = o.type==='rd' ? (o.param ? 'vedä oranssista pallosta syvyyttä, valkoisista laajuutta' : 'raahaa pisteitä muokataksesi rajaa')
+      : o.type==='stamp' ? (o.kind==='hevosenkenka' ? 'sinisistä kahvoista leveys ja läpän pituus, kulmasta koko' : ['reika','operkuloitu'].includes(o.kind) ? 'sinisestä kahvasta leveys, kulmasta koko' : 'raahaa siirtääksesi, kulmakahvasta koko')
+      : o.type==='arc' ? (o.kind==='cerclage' ? 'raahaa siirtääksesi, neliöstä leveys' : 'raahaa päistä pituus, neliöstä leveys')
+      : o.type==='text' ? 'raahaa siirtääksesi' : 'raahaa siirtääksesi, väri alta';
+    h=`<b>${nm}</b>${w?' · '+w:''} <span class="tip">– ${tip}</span>`;
+  } else if(tool==='select' && !state.objects.length){
+    h='<b>Aloita:</b> vedä irtauma piirroksen reunaa pitkin kellotunnista toiseen tai valitse valmis malli ylhäältä.';
+  } else h=hintFor(tool);
+  $('hintText').innerHTML=h;
+  updatePalette(o);
 }
 function updateEyeButtons(){ document.querySelectorAll('#eyeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.eye===state.eye)); dialRender(); }
 async function setEye(eye){
@@ -1904,38 +2076,21 @@ function selWhere(o){
 }
 let dialSyncedId=null;
 function updatePanels(){
-  const o=selId && byId(selId), box=$('selBox');
-  const hasRD=state.objects.some(x=>x.type==='rd');
+  const o=selId && byId(selId);
   const rdSelOn = !!(o && o.type==='rd');
-  $('rdAdd').textContent = rdSelOn ? 'Päivitä valittu' : (hasRD ? 'Lisää uusi' : 'Lisää');
-  $('rdAdd').title = rdSelOn ? 'Muuta valitun ablaation laajuutta' : 'Lisää ablaatio – päällekkäiset alueet yhdistyvät';
-  $('rdNew').style.display = rdSelOn ? '' : 'none';
   if(o && o.type==='rd' && dialSyncedId!==o.id){
     if(o.total){ rdSel.h1=12; rdSel.h2=12; rdSel.macOff=true; }
-    else { const e=rdExtent(o); if(e){ rdSel.h1=hourStr(e[0]); rdSel.h2=hourStr(e[1]); } rdSel.macOff=pointInPoly(CX,CY,o.pts); }
+    else { const e=rdExtent(o); if(e){ rdSel.h1=hourStr(e[0]); rdSel.h2=hourStr(e[1]); } rdSel.macOff = o.param ? o.param.d>R_ORA : pointInPoly(CX,CY,o.pts); }
     document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', (b.dataset.mac==='off')===rdSel.macOff));
-    dialRender();
   }
-  dialSyncedId = o && o.type==='rd' ? o.id : null;
+  dialSyncedId = rdSelOn ? o.id : null;
+  dialRender();
   positionFloat(o);
   $('undoBtn').disabled=!undoStack.length; $('redoBtn').disabled=!redoStack.length;
-  if(!o){ box.innerHTML='<div class="empty">Valitse kohde piirroksesta muokataksesi sitä.</div>'; return; }
-  const isStamp=o.type==='stamp', canSize=o.type!=='rd', arcish=o.type==='arc';
-  let h=`<div class="selhead"><span class="ic">${selIcon(o)}</span><div><b>${NAMES[kindOf(o)]||'Kohde'}</b><small>${selWhere(o)}</small></div></div><div class="btnrow">`;
-  if(isStamp) h+=`<button class="sbtn" data-act="rotL" title="Käännä vasemmalle">↺</button><button class="sbtn" data-act="rotR" title="Käännä oikealle">↻</button>`;
-  if(canSize) h+=`<button class="sbtn" data-act="smaller" title="${arcish?'Kapeampi':'Pienempi'}">−</button><button class="sbtn" data-act="bigger" title="${arcish?'Leveämpi':'Isompi'}">+</button>`;
-  if(o.type==='text') h+=`<button class="sbtn blue" data-act="edit">Muokkaa</button>`;
-  h+=`<button class="sbtn danger" data-act="del" style="margin-left:auto">Poista</button></div>`;
-  let tip='';
-  if(o.type==='arc' && o.kind!=='cerclage') tip='Raahaa pallukoista muuttaaksesi pituutta.';
-  else if(o.type==='rd') tip='Raahaa pallukoita muokataksesi rajaa.';
-  else if(o.type==='path'||o.type==='text') tip='Värin voi vaihtaa työkalujen alta.';
-  else if(isStamp) tip='Raahaa siirtääksesi. Delete poistaa.';
-  if(tip) h+=`<p class="note" style="margin-top:10px">${tip}</p>`;
-  box.innerHTML=h;
+  updateHint();
 }
 function init(){
-  buildToolButtons(); dialSetup(); dialRender();
+  buildToolButtons(); dialRender();
   document.addEventListener('click', e=>{
     if(suppressClick){ e.stopPropagation(); return; }
     const mb=e.target.closest('[data-menu]'); if(mb){ openMenu(mb); return; }
@@ -1968,6 +2123,9 @@ function init(){
       else if(a==='smaller') sizeSel(-1); else if(a==='bigger') sizeSel(1);
       else if(a==='del') delSelected();
       else if(a==='dup') duplicateSel();
+      else if(a==='rdbreak'){ const t=byId(selId); if(t){ const o=rdFromBreak(t); putRD(o); state.header.macula='kiinni'; syncHeaderInputs(); render(); toast('Irtauma nesteen kulun mukaan – säädä kahvoista'); } }
+      else if(a==='rajaa'){ const t=byId(selId); if(t){ pushUndo(); const r=rajausFor(t); state.objects.push(r); selId=r.id; render(); } }
+      else if(a==='span360'||a==='span240'){ const o=byId(selId); if(o){ pushUndo(); o.span=a==='span360'?360:240; render(); } }
       else if(a==='radial'){ const o=byId(selId); if(o){ pushUndo(); toggleRadial(o); render(); } }
       else if(a==='fine'){ const o=byId(selId); if(o&&o.param){ pushUndo(); o.pts=fineVerts(o.pts); delete o.param; render(); toast('Raahaa pisteitä muokataksesi rajaa'); } }
       else if(a==='bull'){ const o=byId(selId); if(o){ pushUndo(); o.bull=!o.bull; render(); } }
@@ -1978,21 +2136,16 @@ function init(){
       document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on', b===vb)); render(); return; }
     const mac=e.target.closest('[data-mac]');
     if(mac){ rdSel.macOff = mac.dataset.mac==='off';
-      document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', b===mac)); dialRender(); return; }
+      document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', b===mac));
+      const rep=dialTarget(); if(rep && !rep.total && rdSel.h1!==rdSel.h2) dialApply(); else dialRender(); return; }
     const fv=e.target.closest('[data-field] button');
     if(fv){ const k=fv.parentElement.dataset.field; state.header[k]=fv.dataset.v; syncHeaderInputs(); render(); return; }
     const ew=e.target.closest('[data-w]');
     if(ew){ exportW=+ew.dataset.w; document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',b===ew)); return; }
   });
   $('cerclageBtn').addEventListener('click', ()=>{ pushUndo(); const o={id:nid(), type:'arc', kind:'cerclage', r:R_PRE, w:ARC_W.cerclage, a1:0, a2:360}; state.objects.push(o); setTool('select'); selId=o.id; render(); });
-  $('rdAdd').addEventListener('click', ()=>{
-    const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
-    o.bull = isSuperior(o);
-    const sel=selId&&byId(selId);
-    if(o.param && sel && sel.type==='rd' && sel.param && (sel.param.d>R_ORA)===!!rdSel.macOff){ o.param.d=sel.param.d; rdFromParam(o); } putRD(o, null, sel&&sel.type==='rd' ? sel.id : null); state.header.macula = (rdSel.macOff||o.total) ? 'irti' : 'kiinni'; syncHeaderInputs();
-    setTool('select'); render();
-  });
-  $('rdNew').addEventListener('click', ()=>{ selId=null; $('rdAdd').click(); });
+  $('rdTotal').addEventListener('click', ()=>{ const sel=dialTarget(); rdSel.h1=12; rdSel.h2=12; rdSel.macOff=true;
+    if(sel) dialApply(); else { const o={...rdH('OD',0,12,true), id:nid()}; o.bull=true; putRD(o); state.header.macula='irti'; syncHeaderInputs(); render(); } });
   $('undoBtn').addEventListener('click', undo); $('redoBtn').addEventListener('click', redo);
   $('copyImgBtn').addEventListener('click', copyImage);
   $('copyTxtBtn').addEventListener('click', copyText);
@@ -2020,7 +2173,6 @@ function init(){
     if(!mod && !e.altKey){ const m={v:'select',p:'pen',a:'area',e:'erase',t:'text'}[k]; if(m){ setTool(m); } }
   });
   syncHeaderInputs(); setTool('select'); render();
-  $('hintText').innerHTML = '<b>Aloita</b> valitsemalla <b>Mallit</b> ylhäältä tai lisää ablaatio kellotaululla vasemmalta.';
 }
 init();
 </script>

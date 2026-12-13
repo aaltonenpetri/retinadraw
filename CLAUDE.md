@@ -25,13 +25,50 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 | type | kentät | huom |
 |---|---|---|
 | `rd` | `pts[[x,y]]`, `total` | Ablaatio. Suljettu Catmull-Rom-käyrä, joka leikataan ora-ympyrään. Suonet muuttuvat sinisiksi `#rdClip`-clipPathin avulla. |
-| `stamp` | `kind, x, y, rot, s, autorot` | Leimat: hevosenkenka, reika, operkuloitu, makulareika, verenvuoto, pigmentti, pvr, kryo |
+| `stamp` | `kind, x, y, rot, s, autorot, span?, w?, fl?` | Leimat: hevosenkenka, reika, operkuloitu, makulareika, verenvuoto, pigmentti, pvr, kryo, rajaus (laserrajaus, `span` 360/240) |
 | `arc` | `kind, r, w, a1, a2` (a2>a1) | lattice, skiisi, jattirepeama, dialyysi, demarkaatio, laser, segmentti, cerclage (0–360) |
 | `path` | `pts, color, width, closed` | Vapaa kynä tai täyttöalue |
 | `text` | `x, y, tx?, ty?, text, color, size` | Kommentti, jossa valinnainen viiva kohteeseen |
 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
+
+## Toteutettu (v0.16)
+
+- Piirteitä perinteisestä käsin piirretystä kaaviosta (Petrin esimerkkikuva): ora serratassa on kaarevat poukamat ja terävät hampaat kohti takanapaa (`oraD`). Sahalaita on selvä nasaalisesti (amplitudi 13) ja lähes sileä temporaalisesti.
+- Kiinni oleva verkkokalvo on vaalean punertava (`ATTACHED` = #fbe9e3). Irtauman alue rajataan siitä pois maskilla `rdOutMask`, joten raja erottuu kuten punainen/sininen-konventiossa. Irtauman alla pohja pysyy #fffdfa:na, jotta läpän `RD_TINT` täsmää.
+- Esimerkin sinisiä poimuviivoja ja selitetekstejä ei lisätty: poimut todettiin aiemmin sekaviksi (v0.7), ja selitteet tulevat jo alalaidan symboleista.
+
+## Toteutettu (v0.15)
+
+- Repeämien muoto on säädettävissä. Hevosenkenkä: leveys `o.w` ja läpän pituus `o.fl` sinisistä pyöreistä kahvoista (`tw`, `tl`), 0,35–3 ×. Reikä ja operkuloitu: leveys `o.w` (soikio). Kahvat lasketaan leiman paikallisista koordinaateista (`loc`). Laserrajaus kasvaa repeämän mukana.
+- Hevosenkengän läppä on irtauman sävyä (`RD_TINT` = #dde5f5) ilman reunaviivaa, joten tyvi sulautuu ympäröivään irtaumaan. Vain aukon sisäreuna (läpän vapaa reuna) on tummansininen.
+- Kahvat skaalautuvat näytön mukaan (`touchHandles`): kosketuslaitteella (`COARSE`) kahva on noin 11 px säde ja jokaisen alla on näkymätön ~48 px osuma-alue. Hiirellä osuma-alue on ~26 px.
+
+## Toteutettu (v0.14)
+
+- Keltainen Lincoff-avustin ("Repeämä?"-alue ja kortin teksti) poistettu Petrin pyynnöstä. "Irtauma tästä" (`rdFromBreak`) on edelleen käytössä.
+- Papillaan ulottuvan irtauman reunat (ora → papilla ja papilla → ora) kaartuvat aina vähintään `BOW_MIN` = 0,09 × jänne irtaumasta poispäin. Aiemmin "makula kiinni" -sovitus suoristi ne esim. klo 3–9, 7–1 ja 8–2. Jos fovea jää silti rajan sisään, tekstiyhteenveto noudattaa käyttäjän valintaa (`param.d`).
+
+## Toteutettu (v0.13)
+
+- Tekstiyhteenveto on tiivis: saman lajin löydökset ovat yhdellä rivillä ja kellotunnit mainitaan kerran kukin kehän järjestyksessä, esim. "Hevosenkenkärepeämät klo 11 ja 1." Kaarien välit yhdistetään ("Lattice klo 10–12"). Sijaintivyöhyke (ekvaattori/ora) jätetään pois (`buildSummary`, `hourOrder`, `rangesFi`, `PLURAL`).
+- Kellotaulupaneeli poistettu. Irtauma vedetään suoraan piirroksen kellotuntikehää pitkin, eli oran ulkopuolisessa renkaassa (`inRing`, `drag.mode='rdsweep'`, `sweepMove`). Veto napsahtaa kokonaisiin tunteihin ja näkyy heti. Kortissa ovat Makula kiinni/irti, Koko kehä ja Vapaa raja.
+- (Poistettu v0.14) Lincoffin säännöt (`lincoff`): jos irtaumassa ei ole repeämää, piirroksessa näkyy oranssi katkoviivainen "Repeämä?"-alue (vain editorissa, ei viennissä) ja kortissa teksti. Säännöt: 1 = 1,5 h ylärajasta (98 %), 2 = klo 11–1 kolmio (93 %), 3 = alaosassa korkeamman reunan puolella, tasaisessa klo 6 (95 %). Vihjeen voi kytkeä pois ⋯-valikosta (`view.lincoff`).
+- Nesteen kulku: repeämän pikatyökalurivillä on "Irtauma tästä" (`rdFromBreak`). Se luo irtauman, joka leviää repeämästä alas samalla puolella, ja repeämä jää 1,5 h ylärajan alle. Kun irtauma luodaan repeämän kohdalle, takarajan kärki siirtyy kohti repeämää (`skewToBreaks`).
+- Laserrajaus (`stamp` kind `rajaus`, `span` 360/240): kaksi lomittaista laserpisterengasta. Lisätään repeämän pikatyökaluriviltä tai Leikkaussuunnitelma-paneelista klikkaamalla repeämää (`placeStamp` napsahtaa lähimpään repeämään). Osittaisen rajauksen aukko on kohti oraa, ja sitä käännetään kääntökahvasta. Rajaus liikkuu repeämän mukana. Se ei kuulu suunnitelmakerrokseen.
+- Tunnettu rajoite: yli noin 5 tunnin irtauma ei pysy "makula kiinni" -tilassa, koska kupera takaraja kulkee foveen yli. "Irtauma tästä" pitää tämän takia irtauman enintään noin 4,7 tunnissa.
+
+## Toteutettu (v0.12)
+
+- Käyttöliittymä yksinkertaistettu työnkuluksi: vasemmalla numeroidut vaiheet **1 Irtauma → 2 Löydökset → 3 Leikkaussuunnitelma**, ylhäällä Kopioi kuva. Repeämät ja kehän muutokset ovat samassa Löydökset-kortissa (ryhmät Repeämät / Muut, `TEARS`, `OTHERS`).
+- Piirtotyökalut (Valitse, Kynä, Alue, Teksti, Kumi) ovat vaakapalkkina piirroksen yläpuolella (`#drawBar`). Väripaletti näkyy vain kynällä, alueella, tekstillä tai valitulla vedolla/tekstillä (`updatePalette`).
+- Kellotaulu on suora käsittely: veto lisää irtauman, kun sormi nostetaan, eikä Lisää-painiketta enää ole. Valitun irtauman laajuus ja makula kiinni/irti päivittyvät heti (`dialApply`, `dialTarget`). Ennen lisäystä esikatselu on katkoviivalla. "+ Uusi alue" poistaa valinnan.
+- Valittu kohde -kortti poistettu. Vihjepalkki (`updateHint`) näyttää valitun kohteen nimen, sijainnin ja ohjeen, muuten aktiivisen työkalun ohjeen tai aloitusohjeen. Näytä-kytkimet ovat ⋯-valikossa.
+- Leimat piirretty uudelleen yhtenäiseen tasaiseen tyyliin: hevosenkenkä pyöristetyin sakaroin ja läpällä, operkuloitu reikä soikealla operkulumilla, PVR tasaisena tähtenä ilman korostuksia, laser ja kryo tasaisina pisteinä. Leimojen oletuskoko on 1,5.
+- Vorteksilaskimot ovat pelkkä symbolinen apuviiva: ohut soikea ääriviiva ja neljä hiusviivaa, väri `#d1d1d6`, ei täyttöä.
+- Puhelinleveydellä yläpalkki tiivistyy (ei logoa, ei tee uudelleen -painiketta).
+- Tekstiyhteenveto ei enää käytä sanaa "bulloottinen", koska realistinen näkymä ei ole käytössä.
 
 ## Toteutettu (v0.11)
 
@@ -106,7 +143,7 @@ OD/OS (peilaus kysytään), kehät, ora serrata, kellotunnit, papilla, suonirung
 
 1. **Testaa Apotissa:** liittyykö kuva merkintäeditoriin Ctrl+V:llä HUS:n Edgessä? Jos ei, selvitä varareitti (media-liite tai muu).
 2. Indirektin oftalmoskopian käänteinen näkymä kytkimenä (piirros käännetään 180°, tekstit pysyvät pystyssä).
-3. Lincoffin säännöt: ablaation muodon perusteella vihjeenä näytettävä todennäköinen primaarirepeämän sijainti.
+3. ~~Lincoffin säännöt~~ (v0.13).
 4. Lisää leimoja: snail track, choroidean irtauma, lasiaisverenvuoto, tamponaattikupla.
 5. Moninkertainen valinta, kopioi/liitä objekteja, objektin monistus.
 6. Kosketuskäytön hionta iPadilla (isommat kahvat, kahden sormen zoom?).
