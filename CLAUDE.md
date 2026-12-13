@@ -44,6 +44,7 @@ Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilotta
 - Uusi leima Lasiaisvuoto (`lasiaisvuoto`): vihreä ristikkoviivoitus soikiossa, leveyskahva `o.w`.
 - Demarkaatioviiva piirretään vapaasti mustana viivana (työkalu `demark` → `path` jossa `kind:'demarkaatio'`; `kindOf` palauttaa kindin). Vanhat kaarimuotoiset demarkaatiot piirtyvät yhtenäisenä mustana viivana.
 - Korjaus: papillaan ulottuvan yli 180°:n irtauman reuna kaartui koveraksi, koska "irtauman puoli" katsottiin irtauman keskeltä. Nyt kummankin reunan puoli katsotaan oralta reunan vierestä (`ref1`, `ref2`), ja kapeassa kiinni olevassa kaistaleessa kaarevuutta pienennetään, kunnes reunat eivät leikkaa toisiaan (`polyCross`).
+- Totaaliablaatio on muokattava: reunavedossa ja oran kahvoissa (`pa1`/`pa2`, jatkuva kulma) alue voi kasvaa koko kehäksi (≥348° → `total`) ja pienentyä takaisin. Totaaliablaatiolla on `param` (sauma = `param.a1`) ja saumassa yksi kahva `pt`, jota sivulle vetämällä alue pienenee (`rdTotal`, `rdH`). Yhteenveto ja sijainti käyttävät `param`-kulmia.
 - Leikkaussuunnitelma-kortti poistettu; plombit, laser ja kryo ovat Löydökset-kortissa ryhmänä "Leikkaus".
 
 ## Toteutettu (v0.17)

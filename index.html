@@ -994,6 +994,8 @@ function selMarkup(o){
       return `<path d="${bandD(o.r,o.w+14,o.a1,o.a2)}" ${dash}/>` + hnd(pol(o.a1,o.r),'a1') + hnd(pol(o.a2,o.r),'a2') +
         (o.kind==='demarkaatio'||o.kind==='dialyysi' ? '' : `<rect data-h="w" x="${f(pw[0]-6)}" y="${f(pw[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:ns-resize"><title>Leveys</title></rect>`); }
     case 'rd':
+      // totaaliablaatio (v0.18): yksi kahva saumassa; vetämällä sitä sivulle alue pienenee taas
+      if(o.total) return o.param ? `<circle data-h="pt" cx="${f(pol(o.param.a1,R_ORA)[0])}" cy="${f(pol(o.param.a1,R_ORA)[1])}" r="9" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:grab"><title>Vedä sivulle pienentääksesi irtaumaa</title></circle>` : '';
       if(o.param){ const P=o.param, ap = rdGeom(P).apex;
         const g=rdGeom(P);
         const bows = g.mode==='disc' ? [[g.M1,'pb1'],[g.M2,'pb2']].map(([m,h])=>`<rect data-h="${h}" x="${f(m[0]-6)}" y="${f(m[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:move"><title>Reunan kaarevuus ja kaaren huippu</title></rect>`).join('') : '';
@@ -1428,7 +1430,7 @@ function buildSummary(){
   const vis=visibleObjects(), found=[];
   for(const o of vis.filter(o=>o.type==='rd')){
     if(o.total){ found.push('Totaaliablaatio, fovea irti.'); continue; }
-    const ext=rdExtent(o), mac=maculaOff(o) ? 'fovea irti' : 'fovea kiinni';
+    const ext=o.param ? [o.param.a1,o.param.a2] : rdExtent(o), mac=maculaOff(o) ? 'fovea irti' : 'fovea kiinni';
     found.push(ext ? `Ablaatio klo ${hourStr(ext[0])}–${hourStr(ext[1])}, ${mac}.` : `Lähes koko kehän ablaatio, ${mac}.`);
   }
   const stamps=vis.filter(o=>o.type==='stamp');
@@ -1628,7 +1630,9 @@ svg.addEventListener('pointermove', e=>{
   } else if(drag.mode==='handle'){
     const o=byId(drag.id); if(!o) return;
     if(!drag.pushed){ pushUndo(drag.snap); drag.pushed=true; }
-    const h=drag.h, q=toPolar(p.x,p.y);
+    const q=toPolar(p.x,p.y);
+    if(drag.h==='pt'){ const dl=dAng(o.param.a1,q.a); if(Math.abs(dl)<12){ render(); return; } drag.h = dl>0 ? 'pa1' : 'pa2'; }
+    const h=drag.h;
     if(h==='a2'){ let span=norm(q.a-o.a1); if(span<3) span=3; o.a2=o.a1+span; }
     else if(h==='a1'){ let span=norm(o.a2-q.a); if(span<3) span=3; o.a1=o.a2-span; normArc(o); }
     else if(h==='t'){ o.tx=f(p.x); o.ty=f(p.y); }
@@ -1644,9 +1648,15 @@ svg.addEventListener('pointermove', e=>{
                                        : f(Math.min(220,Math.max(4,2*Math.abs(q.r-o.r)))); }
     else if(h==='len'){ o.len=f(Math.min(420,Math.max(30,2*Math.abs(q.r-o.r)))); }
     else if(h==='pa1'||h==='pa2'){ const P=o.param;
-      if(h==='pa1'){ let sp=norm(P.a2-q.a); if(sp<20) sp=20; if(sp>340) sp=340; const na1=P.a2-sp; P.am+=(na1-P.a1)*0.5; P.a1=na1; }
-      else { let sp=norm(q.a-P.a1); if(sp<20) sp=20; if(sp>340) sp=340; const na2=P.a1+sp; P.am+=(na2-P.a2)*0.5; P.a2=na2; }
-      rdFromParam(o); }
+      // jatkuva kulma: vetoa voi jatkaa koko kehän ympäri (totaaliablaatio) ja takaisin
+      const cur = h==='pa1' ? P.a2-P.a1 : P.a2-P.a1, prevA = h==='pa1' ? P.a1 : P.a2;
+      let sp = h==='pa1' ? cur - dAng(prevA,q.a) : cur + dAng(prevA,q.a);
+      sp=Math.max(20,Math.min(360,sp));
+      if(h==='pa1'){ const na1=P.a2-sp; P.am+=(na1-P.a1)*0.5; P.a1=na1; } else { const na2=P.a1+sp; P.am+=(na2-P.a2)*0.5; P.a2=na2; }
+      P.am=Math.min(P.a2-1,Math.max(P.a1+1,P.am));
+      const tot = sp>=348;
+      if(tot && !o.total){ o.total=true; o.pts=rdH('OD',0,12,true).pts; }
+      else if(!tot){ if(o.total){ o.total=false; if(P.d<=R_ORA) P.d=rdDefaultDepth(sp,true); } rdFromParam(o); } }
     else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,h==='pb1'?g.ref1:g.ref2);
       const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
       o.param[h==='pb1'?'b1':'b2']=f(Math.max(BOW_MIN,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
@@ -1728,8 +1738,9 @@ svg.addEventListener('pointerleave', ()=>{ if(!drag) $('readout').textContent=''
 /* ---------- mallit ---------- */
 function mirA(e,a1,a2){ if(e==='OD') return [a1,a2]; const n1=norm(360-a2); return [n1, n1+(a2-a1)]; }
 function hrs(h1,h2){ const a1=h1*30; let a2=h2*30; if(a2<=a1) a2+=360; return [a1,a2]; }
+function rdTotal(h){ const o=rdH('OD',0,12,true), a=(h%12)*30; o.param={...o.param, a1:a, a2:a+360, am:a+180}; return o; }
 function rdH(e,h1,h2,macOff,rPost){ const [a1,a2]=mirA(e,...hrs(h1,h2)); const r=makeRDpts(a1,a2,macOff,rPost||RD_POST);
-  if(r.total) return {type:'rd', pts:r.pts, total:true};
+  if(r.total) return {type:'rd', pts:r.pts, total:true, param:{a1, a2:a1+360, am:a1+180, d:rdDefaultDepth(359,true)}};
   const param={a1, a2, am:(a1+a2)/2, d: rPost ? R_ORA-rPost : rdDefaultDepth(a2-a1,macOff)};
   return {type:'rd', param, pts:rdParamPts(param), total:false}; }
 function stampH(e,k,h,r){ let a=h*30; if(e==='OS') a=norm(360-a); const [x,y]=pol(a,r); return {type:'stamp', kind:k, x:f(x), y:f(y), rot:a, s:1.5, autorot:true}; }
@@ -1893,7 +1904,7 @@ function estMacOff(h1,h2){
 /* rakentaa irtauman tuntivalinnasta (rdSel); korvaa valitun tai lisää uuden */
 function dialApply(dd){
   rdSel.macOff=estMacOff(rdSel.h1,rdSel.h2);
-  const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
+  const o={...(rdSel.h1===rdSel.h2 ? rdTotal(rdSel.h1) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
   o.bull = isSuperior(o);
   if(o.param) skewToBreaks(o);
   const rep = dd && dd.repId ? byId(dd.repId) : dialTarget();
@@ -1912,11 +1923,11 @@ function sweepMove(d, a){
   const steps=Math.round(d.cum/30), hs=(Math.round(norm(d.start)/30)%12)||12;
   if(Math.abs(steps)<1) return;
   if(steps>0){ rdSel.h1=hs; rdSel.h2=((hs+steps-1)%12+12)%12+1; } else { rdSel.h2=hs; rdSel.h1=((hs+steps-1)%12+12)%12+1; }
-  if(Math.abs(steps)>=12){ rdSel.h1=12; rdSel.h2=12; }
+  if(Math.abs(steps)>=12){ rdSel.h1=hs; rdSel.h2=hs; }
   const k=rdSel.h1+'-'+rdSel.h2; if(k===d.last || d.refused) return; d.last=k;
   if(!d.repId){
     rdSel.macOff=estMacOff(rdSel.h1,rdSel.h2);
-    const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
+    const o={...(rdSel.h1===rdSel.h2 ? rdTotal(rdSel.h1) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
     o.bull=isSuperior(o); if(o.param) skewToBreaks(o);
     putRD(o, d.snap);
     if(byId(o.id)){ d.repId=o.id; d.pushed=true; }
@@ -2124,7 +2135,7 @@ function selIcon(o){
 function selWhere(o){
   if(o.type==='stamp'){ const q=toPolar(o.x,o.y); return q.r<R_MAC ? 'makula-alueella' : `klo ${hourStr(q.a)} · ${zone(q.r)}`; }
   if(o.type==='arc') return o.kind==='cerclage' ? 'koko kehä' : `klo ${hourStr(o.a1)}–${hourStr(o.a2)}`;
-  if(o.type==='rd'){ if(o.total) return 'koko kehä'; const e=rdExtent(o); return e?`klo ${hourStr(e[0])}–${hourStr(e[1])}`:''; }
+  if(o.type==='rd'){ if(o.total) return 'koko kehä'; const e=o.param ? [o.param.a1,o.param.a2] : rdExtent(o); return e?`klo ${hourStr(e[0])}–${hourStr(e[1])}`:''; }
   return '';
 }
 let dialSyncedId=null;
