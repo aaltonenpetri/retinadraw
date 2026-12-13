@@ -252,8 +252,6 @@
         <svg viewBox="-30 -30 60 60" class="howic"><circle r="22" fill="#fffdfa" stroke="#c7c7cc" stroke-width="1.2"/><path d="M-19.1,11 A22,22 0 0 1 11,-19.1" fill="none" stroke="#1f5fd6" stroke-width="5" stroke-linecap="round" opacity=".85"/><path d="M8,-24 L13,-19 L7,-15" fill="none" stroke="#1f5fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div><b>Vedä piirroksen reunaa pitkin</b><small>esim. klo 8 → 1</small></div>
       </div>
-      <div class="rdrow"><span class="mini">Fovea</span>
-        <div class="seg full" id="macSeg"><button data-mac="on" class="on">kiinni</button><button data-mac="off">irti</button></div></div>
       <div class="btnrow" style="margin-top:8px"><button class="sbtn" id="rdTotal">Totaaliablaatio</button><button class="sbtn" data-tool="rdfree" id="rdFreeBtn">Piirrä vapaasti</button></div>
     </section>
 
@@ -1875,11 +1873,18 @@ function openMenu(btn){
    (oran ulkopuolinen rengas). Veto napsahtaa kokonaisiin kellotunteihin ja irtauma näkyy heti. */
 function dialTarget(){ const o=selId&&byId(selId); return o && o.type==='rd' ? o : null; }
 const inRing = r => r>R_ORA+4 && r<R_NUM+34;
-function dialRender(){   // päivittää irtauma-kortin tilan
-  document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', (b.dataset.mac==='off')===!!rdSel.macOff));
+function dialRender(){}
+/* Fovea irti/kiinni arvioidaan nestealueen kellotunneista (v0.18): vähintään 6 h, tai 5 h temporaalinen
+   puoli mukana, ulottuu oletuksena foveaan. Takarajaa säädetään sen jälkeen kahvasta. */
+function estMacOff(h1,h2){
+  if(h1===h2) return true;
+  const n=((h2-h1)%12+12)%12 || 12, temp=state.eye==='OD' ? 9 : 3;
+  let hasT=false; for(let i=0;i<=n;i++) if(((h1+i-1)%12)+1===temp) hasT=true;
+  return n>=6 || (n>=5 && hasT);
 }
 /* rakentaa irtauman tuntivalinnasta (rdSel); korvaa valitun tai lisää uuden */
 function dialApply(dd){
+  rdSel.macOff=estMacOff(rdSel.h1,rdSel.h2);
   const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
   o.bull = isSuperior(o);
   if(o.param) skewToBreaks(o);
@@ -1890,7 +1895,6 @@ function dialApply(dd){
     if(dd){ if(!dd.pushed){ pushUndo(dd.snap); dd.pushed=true; } } else pushUndo();
     state.objects=state.objects.map(x=>x===rep ? {...o, id:rep.id} : x); selId=rep.id;
   } else putRD(o, dd && dd.snap);
-  state.header.macula = (rdSel.macOff||o.total) ? 'irti' : 'kiinni'; syncHeaderInputs();
   if(tool!=='select') setTool('select');
   render();
 }
@@ -1903,10 +1907,11 @@ function sweepMove(d, a){
   if(Math.abs(steps)>=12){ rdSel.h1=12; rdSel.h2=12; }
   const k=rdSel.h1+'-'+rdSel.h2; if(k===d.last || d.refused) return; d.last=k;
   if(!d.repId){
+    rdSel.macOff=estMacOff(rdSel.h1,rdSel.h2);
     const o={...(rdSel.h1===rdSel.h2 ? rdH('OD',0,12,true) : rdH('OD',rdSel.h1,rdSel.h2,rdSel.macOff)), id:nid()};
     o.bull=isSuperior(o); if(o.param) skewToBreaks(o);
     putRD(o, d.snap);
-    if(byId(o.id)){ d.repId=o.id; d.pushed=true; state.header.macula=(rdSel.macOff||o.total)?'irti':'kiinni'; syncHeaderInputs(); }
+    if(byId(o.id)){ d.repId=o.id; d.pushed=true; }
     else d.refused=true;
     render();
   } else dialApply(d);
@@ -2121,7 +2126,6 @@ function updatePanels(){
   if(o && o.type==='rd' && dialSyncedId!==o.id){
     if(o.total){ rdSel.h1=12; rdSel.h2=12; rdSel.macOff=true; }
     else { const e=rdExtent(o); if(e){ rdSel.h1=hourStr(e[0]); rdSel.h2=hourStr(e[1]); } rdSel.macOff = o.param ? o.param.d>R_ORA : pointInPoly(CX,CY,o.pts); }
-    document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', (b.dataset.mac==='off')===rdSel.macOff));
   }
   dialSyncedId = rdSelOn ? o.id : null;
   dialRender();
@@ -2174,10 +2178,6 @@ function init(){
     const eb=e.target.closest('[data-eye]'); if(eb){ setEye(eb.dataset.eye); return; }
     const vb=e.target.closest('[data-view]'); if(vb){ view.real = vb.dataset.view==='real';
       document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on', b===vb)); render(); return; }
-    const mac=e.target.closest('[data-mac]');
-    if(mac){ rdSel.macOff = mac.dataset.mac==='off';
-      document.querySelectorAll('[data-mac]').forEach(b=>b.classList.toggle('on', b===mac));
-      const rep=dialTarget(); if(rep && !rep.total && rdSel.h1!==rdSel.h2) dialApply(); else dialRender(); return; }
     const fv=e.target.closest('[data-field] button');
     if(fv){ const k=fv.parentElement.dataset.field; state.header[k]=fv.dataset.v; syncHeaderInputs(); render(); return; }
     const ew=e.target.closest('[data-w]');
@@ -2185,7 +2185,7 @@ function init(){
   });
   $('cerclageBtn').addEventListener('click', ()=>{ pushUndo(); const o={id:nid(), type:'arc', kind:'cerclage', r:R_PRE, w:ARC_W.cerclage, a1:0, a2:360}; state.objects.push(o); setTool('select'); selId=o.id; render(); });
   $('rdTotal').addEventListener('click', ()=>{ const sel=dialTarget(); rdSel.h1=12; rdSel.h2=12; rdSel.macOff=true;
-    if(sel) dialApply(); else { const o={...rdH('OD',0,12,true), id:nid()}; o.bull=true; putRD(o); state.header.macula='irti'; syncHeaderInputs(); render(); } });
+    if(sel) dialApply(); else { const o={...rdH('OD',0,12,true), id:nid()}; o.bull=true; putRD(o); render(); } });
   $('undoBtn').addEventListener('click', undo); $('redoBtn').addEventListener('click', redo);
   $('copyImgBtn').addEventListener('click', copyImage);
   $('copyTxtBtn').addEventListener('click', copyText);

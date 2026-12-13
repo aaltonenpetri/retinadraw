@@ -36,7 +36,7 @@ Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilotta
 ## Toteutettu (v0.18)
 
 - Petrin palaute: papillasta makulaan lähtevät lyhyet suonet (`VTREE` 'M') poistettu.
-- Otsikon tila on nyt **"Fovea irti/kiinni"** (fovea ratkaisee ennusteen). Se päätellään aina piirroksesta (`syncMacula`); ilman irtaumaa kenttä on tyhjä. Käsin asetettava Makula-kenttä ja Tamponaatti-kenttä poistettu Tiedot kuvaan -kortista. Irtauma-kortin muotokytkin on nimeltään "Fovea kiinni/irti". Sisäinen kenttä on edelleen `header.macula`.
+- Otsikon tila on nyt **"Fovea irti/kiinni"** (fovea ratkaisee ennusteen). Se päätellään aina piirroksesta (`syncMacula`); ilman irtaumaa kenttä on tyhjä. Käsin asetettava Makula-kenttä ja Tamponaatti-kenttä poistettu Tiedot kuvaan -kortista. Irtauma-kortin kiinni/irti-kytkin poistettu (Petri): reunavedossa appi arvioi kellotunneista, ulottuuko takaraja foveaan (`estMacOff`: ≥6 h, tai 5 h temporaalinen meridiaani mukana), ja käyttäjä säätää kahvasta. Sisäinen kenttä on edelleen `header.macula`, `rdSel.macOff` asetetaan arviosta.
 - Irtauma-kortin painikkeet: "Totaaliablaatio" ja "Piirrä vapaasti".
 - Jättirepeämä: oletuksena oran lähellä (r = R_ORA−30, w 30), sirppimäinen, päät kapenevat, etureuna repaleinen (`raggedOff`, kulmaan sidottu siksak), takareuna käpertynyt paksu sininen.
 - Oradialyysi (`dialyysi`): etureuna on piirroksen ora serrata (`oraR(a)`, jota myös `oraD` käyttää), takareuna sileä sininen kaari.
