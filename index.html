@@ -555,9 +555,12 @@ function rdGeom1(P){
   const u=p=>{ const L=Math.hypot(p[0]-dc[0],p[1]-dc[1])||1; return [dc[0]+(p[0]-dc[0])/L*D, dc[1]+(p[1]-dc[1])/L*D]; };
   const Q1=u(E1), Q2=u(E2);
   const macOn = d<=R_ORA;
+  // v0.18: kummankin reunan "irtauman puoli" katsotaan oralta reunan vierestä, ei irtauman keskeltä.
+  // Yli 180°:n irtaumassa keskikohta voi olla jänteen väärällä puolella, jolloin reuna kaartui koveraksi.
+  const ein=Math.min(15,span/2), ref1=pol(a1+ein,R_ORA), ref2=pol(a2-ein,R_ORA);
   let b1=Math.max(BOW_MIN, P.b1 ?? 0.14), b2=Math.max(BOW_MIN, P.b2 ?? 0.14), edge, M1, M2, gaveUp=false;
-  for(let k=0;k<8;k++){
-    M1=bowPt(E1,Q1,b1,ref,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref,P.t2??0.5);
+  for(let k=0;k<14;k++){
+    M1=bowPt(E1,Q1,b1,ref1,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref2,P.t2??0.5);
     const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
     // papillan reunaa pitkin irtauman puolelta
     const t0=Math.atan2(Q1[1]-dc[1],Q1[0]-dc[0]), t1=Math.atan2(Q2[1]-dc[1],Q2[0]-dc[0]);
@@ -565,14 +568,19 @@ function rdGeom1(P){
       for(let i=1;i<n;i++){ const t=t0+dt*i/n; o.push([dc[0]+Math.cos(t)*D, dc[1]+Math.sin(t)*D]); } return o; };
     const A=mk(1), B=mk(-1), mid=x=>x[Math.floor(x.length/2)]||dc, dist=p=>Math.hypot(p[0]-ref[0],p[1]-ref[1]);
     edge=s1.concat(dist(mid(A))<dist(mid(B))?A:B, s2);
+    // kapea kiinni oleva kaistale: kuperat reunat eivät saa leikata toisiaan ennen papillaa
+    if(polyCross(s1,s2) && (b1>0.02 || b2>0.02)){ b1=Math.max(0.02,b1*0.7); b2=Math.max(0.02,b2*0.7); continue; }
     if(P.b1!=null) break;
     const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
     if(macOn && fin && (b1>BOW_MIN || b2>BOW_MIN)){ b1=Math.max(BOW_MIN,b1*0.6); b2=Math.max(BOW_MIN,b2*0.6); }   // makula kiinni: pienennä kaarta, mutta reuna pysyy kuperana
     else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
     else break;
   }
-  return {mode:'disc', edge, apex, M1, M2, Q1, Q2, E1, E2, ref};
+  return {mode:'disc', edge, apex, M1, M2, Q1, Q2, E1, E2, ref, ref1, ref2};
 }
+function segX(p,q,r,s2){ const d=(q[0]-p[0])*(s2[1]-r[1])-(q[1]-p[1])*(s2[0]-r[0]); if(Math.abs(d)<1e-9) return false;
+  const t=((r[0]-p[0])*(s2[1]-r[1])-(r[1]-p[1])*(s2[0]-r[0]))/d, u=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d; return t>0&&t<1&&u>0&&u<1; }
+function polyCross(a,b){ for(let i=0;i<a.length-2;i++) for(let j=1;j<b.length-1;j++) if(segX(a[i],a[i+1],b[j],b[j+1])) return true; return false; }
 function oraPts(a1,a2){ const span=a2-a1, RO=R_ORA+24, n=Math.max(2,Math.ceil(span/12)), o=[]; for(let i=0;i<=n;i++) o.push(pol(a1+span*i/n, RO)); return o; }
 function rdParamPts(P){
   const g=rdGeom(P);
@@ -1639,7 +1647,7 @@ svg.addEventListener('pointermove', e=>{
       if(h==='pa1'){ let sp=norm(P.a2-q.a); if(sp<20) sp=20; if(sp>340) sp=340; const na1=P.a2-sp; P.am+=(na1-P.a1)*0.5; P.a1=na1; }
       else { let sp=norm(q.a-P.a1); if(sp<20) sp=20; if(sp>340) sp=340; const na2=P.a1+sp; P.am+=(na2-P.a2)*0.5; P.a2=na2; }
       rdFromParam(o); }
-    else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,g.ref);
+    else if(h==='pb1'||h==='pb2'){ const g=rdGeom(o.param), A=h==='pb1'?g.E1:g.Q2, B=h==='pb1'?g.Q1:g.E2, {C,L,n}=awayNormal(A,B,h==='pb1'?g.ref1:g.ref2);
       const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
       o.param[h==='pb1'?'b1':'b2']=f(Math.max(BOW_MIN,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
       o.param[h==='pb1'?'t1':'t2']=f(Math.max(0.15,Math.min(0.85,t))*100)/100; rdFromParam(o); }

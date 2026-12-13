@@ -43,6 +43,7 @@ Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilotta
 - Nimet: Pyöröreikä (`reika`), Subretinaalivuoto (`verenvuoto`), Oradialyysi.
 - Uusi leima Lasiaisvuoto (`lasiaisvuoto`): vihreä ristikkoviivoitus soikiossa, leveyskahva `o.w`.
 - Demarkaatioviiva piirretään vapaasti mustana viivana (työkalu `demark` → `path` jossa `kind:'demarkaatio'`; `kindOf` palauttaa kindin). Vanhat kaarimuotoiset demarkaatiot piirtyvät yhtenäisenä mustana viivana.
+- Korjaus: papillaan ulottuvan yli 180°:n irtauman reuna kaartui koveraksi, koska "irtauman puoli" katsottiin irtauman keskeltä. Nyt kummankin reunan puoli katsotaan oralta reunan vierestä (`ref1`, `ref2`), ja kapeassa kiinni olevassa kaistaleessa kaarevuutta pienennetään, kunnes reunat eivät leikkaa toisiaan (`polyCross`).
 - Leikkaussuunnitelma-kortti poistettu; plombit, laser ja kryo ovat Löydökset-kortissa ryhmänä "Leikkaus".
 
 ## Toteutettu (v0.17)
