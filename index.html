@@ -588,20 +588,17 @@ function rdGeom1(P){
   const g0=run(Q1,Q2,null);
   const base={mode:'disc', apex, E1, E2, ref, ref1, ref2, dc, D};
   // Yhdistymiskohta: lähes totaalissa irtaumassa kummut yhdistyvät papillan puolelta, ja kiinni oleva kiila
-  // päättyy kohtaan J. P.jd = käyttäjä veti kiilan papillaan asti; P.ja/P.jr = käyttäjän asettama kohta.
+  // päättyy kohtaan J. J on kiilan keskilinjalla osuutena P.jf papillalta kohti oraa (0–1), joten se seuraa
+  // kiilaa, kun irtaumaa kierretään tai laajuutta muutetaan. P.jd = käyttäjä veti kiilan papillaan asti.
+  const mline=u=>{ const at=(arr,v)=>arr[Math.max(0,Math.min(arr.length-1,Math.round(v*(arr.length-1))))], pA=at(g0.s1,1-u), pB=at(g0.s2,u); return [(pA[0]+pB[0])/2,(pA[1]+pB[1])/2]; };
   let J=null;
   if(!P.jd){
     const poly0=oraPts(a1,a2).concat(g0.edge.slice().reverse());
-    if(P.ja!=null){ const c=pol(P.ja,P.jr); if(!pointInPoly(c[0],c[1],poly0) && Math.hypot(c[0]-dc[0],c[1]-dc[1])>D*1.4) J=c; }
-    else if(span>=MERGE_SPAN){
-      const fr=Math.min(0.62, 0.35+0.27*(span-MERGE_SPAN)/(348-MERGE_SPAN));   // osuus papillalta kohti oraa
-      const at=(arr,u)=>arr[Math.max(0,Math.min(arr.length-1,Math.round(u*(arr.length-1))))];
-      const pA=at(g0.s1,1-fr), pB=at(g0.s2,fr), c=[(pA[0]+pB[0])/2,(pA[1]+pB[1])/2];
-      if(!pointInPoly(c[0],c[1],poly0)) J=c;
-    }
+    const fr = P.jf!=null ? P.jf : span>=MERGE_SPAN ? Math.min(0.62, 0.35+0.27*(span-MERGE_SPAN)/(348-MERGE_SPAN)) : null;
+    if(fr!=null){ const c=mline(fr); if(!pointInPoly(c[0],c[1],poly0)) J=c; }
   }
-  if(J){ const g=run(J,J,J); return {...base, edge:g.edge, M1:g.M1, M2:g.M2, Q1:J, Q2:J, J, H:J}; }
-  return {...base, edge:g0.edge, M1:g0.M1, M2:g0.M2, Q1, Q2, J:null, H:g0.other||Q1};
+  if(J){ const g=run(J,J,J); return {...base, edge:g.edge, M1:g.M1, M2:g.M2, Q1:J, Q2:J, J, H:J, mline}; }
+  return {...base, edge:g0.edge, M1:g0.M1, M2:g0.M2, Q1, Q2, J:null, H:g0.other||Q1, mline};
 }
 function segX(p,q,r,s2){ const d=(q[0]-p[0])*(s2[1]-r[1])-(q[1]-p[1])*(s2[0]-r[0]); if(Math.abs(d)<1e-9) return false;
   const t=((r[0]-p[0])*(s2[1]-r[1])-(r[1]-p[1])*(s2[0]-r[0]))/d, u=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d; return t>0&&t<1&&u>0&&u<1; }
@@ -1526,7 +1523,7 @@ function mirrorObj(o){
   switch(o.type){
     case 'stamp': o.x=mx(o.x); o.rot=-o.rot; break;
     case 'arc': { const span=o.a2-o.a1; o.a1=norm(360-o.a2); o.a2=o.a1+span; break; }
-    case 'rd': if(o.param){ const P=o.param, sp=P.a2-P.a1, off=P.am-P.a1; P.a1=norm(360-P.a2); P.a2=P.a1+sp; P.am=P.a2-off; if(P.ja!=null) P.ja=norm(360-P.ja); }
+    case 'rd': if(o.param){ const P=o.param, sp=P.a2-P.a1, off=P.am-P.a1; P.a1=norm(360-P.a2); P.a2=P.a1+sp; P.am=P.a2-off; }
     case 'path': o.pts=o.pts.map(p=>[f(mx(p[0])),p[1]]); break;
     case 'text': o.x=mx(o.x); if(o.tx!=null) o.tx=mx(o.tx); break;
   }
@@ -1690,10 +1687,11 @@ svg.addEventListener('pointermove', e=>{
     else if(h==='pap' && drag.disc){ const P=o.param, g0=rdGeom({...P, jd:true}), dc=g0.dc||discC(), D=g0.D||DISC_WRAP();
       // v0.19: papillaan ulottuvassa irtaumassa pallo on yhdistymiskohta
       const poly0=oraPts(P.a1,P.a2).concat(g0.edge.slice().reverse()), inRD=pointInPoly(p.x,p.y,poly0), dd=Math.hypot(p.x-dc[0],p.y-dc[1]);
-      if(inRD && P.ja!=null && dd>=D*1.4){ /* yhdistymiskohta ei mene irtauman sisään: pysyy paikallaan, kunnes osoitin tuodaan papillalle */ }
-      else if(g0.mode!=='disc' || (inRD && dd>D*1.6)){ drag.disc=false; drag.tmpJd=!P.jd; delete P.ja; delete P.jr; P.jd=true; }   // vedetty irtaumaan päin: takarajan syvyys kuten ennen
-      else if(dd<D*1.4 || inRD){ P.jd=true; delete P.ja; delete P.jr; }
-      else { const pq=toPolar(p.x,p.y); delete P.jd; P.ja=f(pq.a); P.jr=f(Math.min(R_ORA-18,pq.r)); }
+      if(inRD && P.jf!=null && dd>=D*1.4){ /* yhdistymiskohta ei mene irtauman sisään: pysyy paikallaan, kunnes osoitin tuodaan papillalle */ }
+      else if(g0.mode!=='disc' || (inRD && dd>D*1.6)){ drag.disc=false; drag.tmpJd=!P.jd; delete P.jf; P.jd=true; }   // vedetty irtaumaan päin: takarajan syvyys kuten ennen
+      else if(dd<D*1.4){ P.jd=true; delete P.jf; }
+      else { let bu=0, bd=1e9; for(let i=0;i<=60;i++){ const u=i/60, c=g0.mline(u), dist=Math.hypot(c[0]-p.x,c[1]-p.y); if(dist<bd){ bd=dist; bu=u; } }
+        if(bu<0.06){ P.jd=true; delete P.jf; } else { delete P.jd; P.jf=f(Math.min(0.92,bu)*1000)/1000; } }
       rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
