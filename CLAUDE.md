@@ -33,6 +33,13 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.19)
+
+- Papillaan ulottuvassa irtaumassa (`rdGeom1` mode `disc`) oranssi pallo ei enää ole takarajan kärki vaan istuu papillan reunalla kiinni olevan kiilan puolella (`g.H`). Siitä vetämällä asetetaan **yhdistymiskohta** `J`: kummut yhdistyvät papillan puolelta, ja kiinni oleva kiila päättyy kohtaan J (reunat E1→J ja J→E2, kumpikin kupera). Papilla itse piirtyy irtauman päälle.
+- Tallennus: `param.ja`/`param.jr` (J napakoordinaateissa, peilataan OS:lle), `param.jd = true` = käyttäjä veti kiilan papillaan asti. Ilman näitä irtauma ≥ `MERGE_SPAN` (300°, eli ≥ 10 h) saa oletuksena yhdistymiskohdan kiilan keskilinjalta, 35–62 % papillalta kohti oraa.
+- Pallon veto (`drag.disc`): kiinni olevalla alueella → J; papillan lähellä → kiila papillaan; irtauman sisään (kun J on papillalla) → takarajan syvyys kuten ennen. Jos J on jo asetettu, se ei liiku irtauman sisään ennen kuin osoitin tuodaan papillalle.
+- Pikatyökalurivi (`positionFloat`) valitsee paikan, joka ei peitä näkyviä kahvoja (yläpuoli, alapuoli, sitten piirroksen sisällä useita paikkoja).
+
 ## Toteutettu (v0.18)
 
 - Petrin palaute: papillasta makulaan lähtevät lyhyet suonet (`VTREE` 'M') poistettu.

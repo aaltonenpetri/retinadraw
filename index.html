@@ -527,6 +527,7 @@ function awayNormal(A,B,ref){   // jänteen normaali, joka osoittaa poispäin ir
 }
 function bowPt(A,B,b,ref,t=0.5){ const {L,n}=awayNormal(A,B,ref), P=[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]; return [P[0]+n[0]*b*L, P[1]+n[1]*b*L]; }
 const DISC_WRAP = () => DISC_RY*1.12;
+const MERGE_SPAN = 300;   // v0.19: irtauma ≥ 10 h → kummut yhdistyvät oletuksena papillan puolelta
 const BOW_MIN = 0.09;   // reuna kaartuu aina vähintään näin paljon irtaumasta poispäin (osuus jänteestä)
 function discC(){ return [CX+(state.eye==='OD'?1:-1)*DISC_X, CY+DISC_Y]; }
 /* Takaraja kaartuu aina irtaumasta poispäin (kupera). Jos irtauma ulottuu papillaan, papilla jää kiinni
@@ -558,25 +559,49 @@ function rdGeom1(P){
   // v0.18: kummankin reunan "irtauman puoli" katsotaan oralta reunan vierestä, ei irtauman keskeltä.
   // Yli 180°:n irtaumassa keskikohta voi olla jänteen väärällä puolella, jolloin reuna kaartui koveraksi.
   const ein=Math.min(15,span/2), ref1=pol(a1+ein,R_ORA), ref2=pol(a2-ein,R_ORA);
-  let b1=Math.max(BOW_MIN, P.b1 ?? 0.14), b2=Math.max(BOW_MIN, P.b2 ?? 0.14), edge, M1, M2, gaveUp=false;
-  for(let k=0;k<14;k++){
-    M1=bowPt(E1,Q1,b1,ref1,P.t1??0.5); M2=bowPt(Q2,E2,b2,ref2,P.t2??0.5);
-    const s1=arc3(E1,Q1,M1), s2=arc3(Q2,E2,M2);
-    // papillan reunaa pitkin irtauman puolelta
-    const t0=Math.atan2(Q1[1]-dc[1],Q1[0]-dc[0]), t1=Math.atan2(Q2[1]-dc[1],Q2[0]-dc[0]);
-    const mk=dir=>{ let dt=t1-t0; if(dir>0&&dt<0) dt+=2*Math.PI; if(dir<0&&dt>0) dt-=2*Math.PI; const o=[]; const n=Math.max(3,Math.round(Math.abs(dt)*D/7));
-      for(let i=1;i<n;i++){ const t=t0+dt*i/n; o.push([dc[0]+Math.cos(t)*D, dc[1]+Math.sin(t)*D]); } return o; };
-    const A=mk(1), B=mk(-1), mid=x=>x[Math.floor(x.length/2)]||dc, dist=p=>Math.hypot(p[0]-ref[0],p[1]-ref[1]);
-    edge=s1.concat(dist(mid(A))<dist(mid(B))?A:B, s2);
-    // kapea kiinni oleva kaistale: kuperat reunat eivät saa leikata toisiaan ennen papillaa
-    if(polyCross(s1,s2) && (b1>0.02 || b2>0.02)){ b1=Math.max(0.02,b1*0.7); b2=Math.max(0.02,b2*0.7); continue; }
-    if(P.b1!=null) break;
-    const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
-    if(macOn && fin && (b1>BOW_MIN || b2>BOW_MIN)){ b1=Math.max(BOW_MIN,b1*0.6); b2=Math.max(BOW_MIN,b2*0.6); }   // makula kiinni: pienennä kaarta, mutta reuna pysyy kuperana
-    else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
-    else break;
+  // v0.19: reunat lasketaan joko papillaan (QA=Q1, QB=Q2, papillan kaari välissä) tai yhdistymiskohtaan J (QA=QB=J)
+  const run=(QA,QB,J)=>{
+    let b1=Math.max(BOW_MIN, P.b1 ?? 0.14), b2=Math.max(BOW_MIN, P.b2 ?? 0.14), edge, M1, M2, s1, s2, other=null, gaveUp=false;
+    for(let k=0;k<14;k++){
+      M1=bowPt(E1,QA,b1,ref1,P.t1??0.5); M2=bowPt(QB,E2,b2,ref2,P.t2??0.5);
+      s1=arc3(E1,QA,M1); s2=arc3(QB,E2,M2);
+      if(J) edge=s1.concat(s2.slice(1));
+      else {
+        // papillan reunaa pitkin irtauman puolelta
+        const t0=Math.atan2(QA[1]-dc[1],QA[0]-dc[0]), t1=Math.atan2(QB[1]-dc[1],QB[0]-dc[0]);
+        const mk=dir=>{ let dt=t1-t0; if(dir>0&&dt<0) dt+=2*Math.PI; if(dir<0&&dt>0) dt-=2*Math.PI; const o=[]; const n=Math.max(3,Math.round(Math.abs(dt)*D/7));
+          for(let i=1;i<n;i++){ const t=t0+dt*i/n; o.push([dc[0]+Math.cos(t)*D, dc[1]+Math.sin(t)*D]); } return o; };
+        const A=mk(1), B=mk(-1), mid=x=>x[Math.floor(x.length/2)]||dc, dist=p=>Math.hypot(p[0]-ref[0],p[1]-ref[1]);
+        const useA=dist(mid(A))<dist(mid(B));
+        edge=s1.concat(useA?A:B, s2); other=mid(useA?B:A);   // other = papillan reunan kohta kiinni olevan kiilan puolella
+      }
+      // kapea kiinni oleva kaistale: kuperat reunat eivät saa leikata toisiaan
+      if(polyCross(s1,s2) && (b1>0.02 || b2>0.02)){ b1=Math.max(0.02,b1*0.7); b2=Math.max(0.02,b2*0.7); continue; }
+      if(P.b1!=null) break;
+      const fin=pointInPoly(CX,CY,oraPts(a1,a2).concat(edge.slice().reverse()));
+      if(macOn && fin && (b1>BOW_MIN || b2>BOW_MIN)){ b1=Math.max(BOW_MIN,b1*0.6); b2=Math.max(BOW_MIN,b2*0.6); }   // makula kiinni: pienennä kaarta, mutta reuna pysyy kuperana
+      else if(!macOn && !fin && !gaveUp){ if(b1<0.32){ b1=Math.min(0.32,b1*1.4); b2=Math.min(0.32,b2*1.4); } else { b1=b2=0.14; gaveUp=true; } }   // makula irti: kaari foveen ohi, jos se onnistuu luontevasti
+      else break;
+    }
+    return {edge, M1, M2, s1, s2, other};
+  };
+  const g0=run(Q1,Q2,null);
+  const base={mode:'disc', apex, E1, E2, ref, ref1, ref2, dc, D};
+  // Yhdistymiskohta: lähes totaalissa irtaumassa kummut yhdistyvät papillan puolelta, ja kiinni oleva kiila
+  // päättyy kohtaan J. P.jd = käyttäjä veti kiilan papillaan asti; P.ja/P.jr = käyttäjän asettama kohta.
+  let J=null;
+  if(!P.jd){
+    const poly0=oraPts(a1,a2).concat(g0.edge.slice().reverse());
+    if(P.ja!=null){ const c=pol(P.ja,P.jr); if(!pointInPoly(c[0],c[1],poly0) && Math.hypot(c[0]-dc[0],c[1]-dc[1])>D*1.4) J=c; }
+    else if(span>=MERGE_SPAN){
+      const fr=Math.min(0.62, 0.35+0.27*(span-MERGE_SPAN)/(348-MERGE_SPAN));   // osuus papillalta kohti oraa
+      const at=(arr,u)=>arr[Math.max(0,Math.min(arr.length-1,Math.round(u*(arr.length-1))))];
+      const pA=at(g0.s1,1-fr), pB=at(g0.s2,fr), c=[(pA[0]+pB[0])/2,(pA[1]+pB[1])/2];
+      if(!pointInPoly(c[0],c[1],poly0)) J=c;
+    }
   }
-  return {mode:'disc', edge, apex, M1, M2, Q1, Q2, E1, E2, ref, ref1, ref2};
+  if(J){ const g=run(J,J,J); return {...base, edge:g.edge, M1:g.M1, M2:g.M2, Q1:J, Q2:J, J, H:J}; }
+  return {...base, edge:g0.edge, M1:g0.M1, M2:g0.M2, Q1, Q2, J:null, H:g0.other||Q1};
 }
 function segX(p,q,r,s2){ const d=(q[0]-p[0])*(s2[1]-r[1])-(q[1]-p[1])*(s2[0]-r[0]); if(Math.abs(d)<1e-9) return false;
   const t=((r[0]-p[0])*(s2[1]-r[1])-(r[1]-p[1])*(s2[0]-r[0]))/d, u=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d; return t>0&&t<1&&u>0&&u<1; }
@@ -996,11 +1021,10 @@ function selMarkup(o){
     case 'rd':
       // totaaliablaatio (v0.18): yksi kahva saumassa; vetämällä sitä sivulle alue pienenee taas
       if(o.total) return o.param ? `<circle data-h="pt" cx="${f(pol(o.param.a1,R_ORA)[0])}" cy="${f(pol(o.param.a1,R_ORA)[1])}" r="9" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:grab"><title>Vedä sivulle pienentääksesi irtaumaa</title></circle>` : '';
-      if(o.param){ const P=o.param, ap = rdGeom(P).apex;
-        const g=rdGeom(P);
+      if(o.param){ const P=o.param, g=rdGeom(P), disc=g.mode==='disc', ap = disc ? g.H : g.apex;
         const bows = g.mode==='disc' ? [[g.M1,'pb1'],[g.M2,'pb2']].map(([m,h])=>`<rect data-h="${h}" x="${f(m[0]-6)}" y="${f(m[1]-6)}" width="12" height="12" rx="3" fill="#fff" stroke="${OR}" stroke-width="2.5" style="cursor:move"><title>Reunan kaarevuus ja kaaren huippu</title></rect>`).join('') : '';
         return hnd(pol(P.a1,R_ORA),'pa1') + hnd(pol(P.a2,R_ORA),'pa2') + bows +
-          `<circle data-h="pap" cx="${f(ap[0])}" cy="${f(ap[1])}" r="8" fill="${OR}" stroke="#fff" stroke-width="2.5" style="cursor:move"><title>Takaraja: vedä syvemmälle tai matalammaksi</title></circle>`; }
+          `<circle data-h="pap" cx="${f(ap[0])}" cy="${f(ap[1])}" r="8" fill="${OR}" stroke="#fff" stroke-width="2.5" style="cursor:move"><title>${disc ? 'Yhdistymiskohta: vedä papillalta kiinni olevaa kiilaa pitkin, niin kummut yhdistyvät' : 'Takaraja: vedä syvemmälle tai matalammaksi'}</title></circle>`; }
       return o.pts.map((p,i)=>hnd(p,'v'+i)).join('');
     case 'path': {
       const xs=o.pts.map(p=>p[0]), ys=o.pts.map(p=>p[1]);
@@ -1502,7 +1526,7 @@ function mirrorObj(o){
   switch(o.type){
     case 'stamp': o.x=mx(o.x); o.rot=-o.rot; break;
     case 'arc': { const span=o.a2-o.a1; o.a1=norm(360-o.a2); o.a2=o.a1+span; break; }
-    case 'rd': if(o.param){ const P=o.param, sp=P.a2-P.a1, off=P.am-P.a1; P.a1=norm(360-P.a2); P.a2=P.a1+sp; P.am=P.a2-off; }
+    case 'rd': if(o.param){ const P=o.param, sp=P.a2-P.a1, off=P.am-P.a1; P.a1=norm(360-P.a2); P.a2=P.a1+sp; P.am=P.a2-off; if(P.ja!=null) P.ja=norm(360-P.ja); }
     case 'path': o.pts=o.pts.map(p=>[f(mx(p[0])),p[1]]); break;
     case 'text': o.x=mx(o.x); if(o.tx!=null) o.tx=mx(o.tx); break;
   }
@@ -1588,7 +1612,9 @@ svg.addEventListener('pointerdown', e=>{
   try{ svg.setPointerCapture(e.pointerId); }catch(_){}
   const snap=snapshot();
   if(tool==='select'){
-    if(hEl && selId){ drag={mode:'handle', h:hEl.dataset.h, id:selId, snap, p0:p, orig:clone(byId(selId))}; hideFloat(); return; }
+    if(hEl && selId){ drag={mode:'handle', h:hEl.dataset.h, id:selId, snap, p0:p, orig:clone(byId(selId))};
+      if(drag.h==='pap'){ const o=byId(selId); drag.disc = !!(o.param && rdGeom(o.param).mode==='disc'); }
+      hideFloat(); return; }
     if(oEl){ selId=oEl.dataset.id; const o=byId(selId);
       const linked = o.type==='stamp' && o.kind!=='rajaus' ? state.objects.filter(r=>r.kind==='rajaus' && Math.hypot(r.x-o.x,r.y-o.y)<4).map(clone) : [];
       drag={mode:'move', id:selId, snap, p0:p, pp0:toPolar(p.x,p.y), orig:clone(o), linked}; render(); return; }
@@ -1661,6 +1687,14 @@ svg.addEventListener('pointermove', e=>{
       const ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L, t=((p.x-A[0])*ux+(p.y-A[1])*uy)/L;
       o.param[h==='pb1'?'b1':'b2']=f(Math.max(BOW_MIN,Math.min(0.45,((p.x-C[0])*n[0]+(p.y-C[1])*n[1])/L))*100)/100;
       o.param[h==='pb1'?'t1':'t2']=f(Math.max(0.15,Math.min(0.85,t))*100)/100; rdFromParam(o); }
+    else if(h==='pap' && drag.disc){ const P=o.param, g0=rdGeom({...P, jd:true}), dc=g0.dc||discC(), D=g0.D||DISC_WRAP();
+      // v0.19: papillaan ulottuvassa irtaumassa pallo on yhdistymiskohta
+      const poly0=oraPts(P.a1,P.a2).concat(g0.edge.slice().reverse()), inRD=pointInPoly(p.x,p.y,poly0), dd=Math.hypot(p.x-dc[0],p.y-dc[1]);
+      if(inRD && P.ja!=null && dd>=D*1.4){ /* yhdistymiskohta ei mene irtauman sisään: pysyy paikallaan, kunnes osoitin tuodaan papillalle */ }
+      else if(g0.mode!=='disc' || (inRD && dd>D*1.6)){ drag.disc=false; drag.tmpJd=!P.jd; delete P.ja; delete P.jr; P.jd=true; }   // vedetty irtaumaan päin: takarajan syvyys kuten ennen
+      else if(dd<D*1.4 || inRD){ P.jd=true; delete P.ja; delete P.jr; }
+      else { const pq=toPolar(p.x,p.y); delete P.jd; P.ja=f(pq.a); P.jr=f(Math.min(R_ORA-18,pq.r)); }
+      rdFromParam(o); }
     else if(h==='pap'){ const P=o.param, m=[Math.sin(rad(P.am)),-Math.cos(rad(P.am))], along=(p.x-CX)*m[0]+(p.y-CY)*m[1];
       if(along>25){ let a=q.a; const sp=P.a2-P.a1; let off=norm(a-P.a1); if(off>sp) off = off-sp > (360-off) ? 0 : sp; P.am=P.a1+off; P.d=R_ORA-q.r; }
       else P.d=R_ORA-along;
@@ -1682,6 +1716,7 @@ svg.addEventListener('pointermove', e=>{
 function endPointer(e){
   if(!drag) return;
   const d=drag; drag=null;
+  if(d.tmpJd){ const o=byId(d.id); if(o && o.param) delete o.param.jd; }   // syvyysveto: oletusyhdistyminen palaa käyttöön
   if(d.mode==='rdsweep'){
     if(!d.repId && !d.refused) toast('Vedä reunaa pitkin vähintään yhden kellotunnin verran');
     render(); return;
@@ -1991,9 +2026,21 @@ function positionFloat(o){
   h += fb('del','del','Poista (Delete)');
   bar.innerHTML=h; bar.classList.add('show');
   const wr=bar.parentElement.getBoundingClientRect(), r=el.getBoundingClientRect(), bw=bar.offsetWidth, bh=bar.offsetHeight;
-  let top=r.top-wr.top-bh-14; if(top<8) top=r.bottom-wr.top+14;
-  if(top>wr.height-bh-8) top=Math.max(8, r.top-wr.top+8);
-  const left=Math.max(8, Math.min(wr.width-bw-8, (r.left+r.right)/2-wr.left-bw/2));
+  // v0.19: palkki ei saa peittää kahvoja (esim. irtauman oranssia palloa). Kokeillaan paikkoja järjestyksessä
+  // ja valitaan ensimmäinen, joka ei osu yhteenkään kahvaan; muuten se, joka osuu vähiten.
+  const hs=[...svg.querySelectorAll('[data-h]')].filter(e=>e.getAttribute('fill-opacity')!=='0').map(e=>e.getBoundingClientRect()).filter(b=>b.width>0);
+  const cx=(r.left+r.right)/2-wr.left-bw/2, clampL=x=>Math.max(8, Math.min(wr.width-bw-8, x)), clampT=y=>Math.max(8, Math.min(wr.height-bh-8, y));
+  const cands=[[cx, r.top-wr.top-bh-14], [cx, r.bottom-wr.top+14]];
+  for(const fy of [0.02,0.3,0.6,0.85]) for(const fx of [0.5,0.15,0.85]) cands.push([fx*(wr.width-bw), r.top-wr.top+fy*Math.max(0,r.height-bh)]);
+  const PAD=10; let best=null, bestHit=1e9;
+  for(const [x0,y0] of cands){
+    if(y0<8 || y0>wr.height-bh-8) continue;
+    const L=clampL(x0)+wr.left, T=clampT(y0)+wr.top;
+    const hit=hs.filter(b=>b.right>L-PAD && b.left<L+bw+PAD && b.bottom>T-PAD && b.top<T+bh+PAD).length;
+    if(hit<bestHit){ bestHit=hit; best=[clampL(x0),clampT(y0)]; if(!hit) break; }
+  }
+  if(!best) best=[clampL(cx), 8];
+  const top=best[1], left=best[0];
   bar.style.top=top+'px'; bar.style.left=left+'px';
 }
 
