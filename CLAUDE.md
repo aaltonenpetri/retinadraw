@@ -33,6 +33,20 @@ Selaimessa toimiva sovellus, jolla verkkokalvon pohjasta piirretään kaavakuva 
 Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilottaa.
 `render()` piirtää koko SVG:n uudelleen merkkijonosta jokaisen muutoksen jälkeen. Kumoa/tee uudelleen perustuu JSON-tilannekuviin (`snapshot`/`restore`, enintään 150). Otsikkokentät eivät kuulu kumoa-historiaan.
 
+## Toteutettu (v0.18)
+
+- Petrin palaute: papillasta makulaan lähtevät lyhyet suonet (`VTREE` 'M') poistettu.
+- Otsikon tila on nyt **"Fovea irti/kiinni"** (fovea ratkaisee ennusteen). Se päätellään aina piirroksesta (`syncMacula`); ilman irtaumaa kenttä on tyhjä. Käsin asetettava Makula-kenttä ja Tamponaatti-kenttä poistettu Tiedot kuvaan -kortista. Irtauma-kortin kiinni/irti-kytkin poistettu (Petri): reunavedossa appi arvioi kellotunneista, ulottuuko takaraja foveaan (`estMacOff`: ≥6 h, tai 5 h temporaalinen meridiaani mukana), ja käyttäjä säätää kahvasta. Sisäinen kenttä on edelleen `header.macula`, `rdSel.macOff` asetetaan arviosta.
+- Irtauma-kortin painikkeet: "Totaaliablaatio" ja "Piirrä vapaasti".
+- Jättirepeämä: oletuksena oran lähellä (r = R_ORA−30, w 30), sirppimäinen, päät kapenevat, etureuna repaleinen (`raggedOff`, kulmaan sidottu siksak), takareuna käpertynyt paksu sininen.
+- Oradialyysi (`dialyysi`): etureuna on piirroksen ora serrata (`oraR(a)`, jota myös `oraD` käyttää), takareuna sileä sininen kaari.
+- Nimet: Pyöröreikä (`reika`), Subretinaalivuoto (`verenvuoto`), Oradialyysi.
+- Uusi leima Lasiaisvuoto (`lasiaisvuoto`): vihreä ristikkoviivoitus soikiossa, leveyskahva `o.w`.
+- Demarkaatioviiva piirretään vapaasti mustana viivana (työkalu `demark` → `path` jossa `kind:'demarkaatio'`; `kindOf` palauttaa kindin). Vanhat kaarimuotoiset demarkaatiot piirtyvät yhtenäisenä mustana viivana.
+- Korjaus: papillaan ulottuvan yli 180°:n irtauman reuna kaartui koveraksi, koska "irtauman puoli" katsottiin irtauman keskeltä. Nyt kummankin reunan puoli katsotaan oralta reunan vierestä (`ref1`, `ref2`), ja kapeassa kiinni olevassa kaistaleessa kaarevuutta pienennetään, kunnes reunat eivät leikkaa toisiaan (`polyCross`).
+- Totaaliablaatio on muokattava: reunavedossa ja oran kahvoissa (`pa1`/`pa2`, jatkuva kulma) alue voi kasvaa koko kehäksi (≥348° → `total`) ja pienentyä takaisin. Totaaliablaatiolla on `param` (sauma = `param.a1`) ja saumassa yksi kahva `pt`, jota sivulle vetämällä alue pienenee (`rdTotal`, `rdH`). Yhteenveto ja sijainti käyttävät `param`-kulmia.
+- Leikkaussuunnitelma-kortti poistettu; plombit, laser ja kryo ovat Löydökset-kortissa ryhmänä "Leikkaus".
+
 ## Toteutettu (v0.17)
 
 - Makulan tila päätellään piirroksesta (`syncMacula`, `maculaOff`): kun irtauma on piirretty, otsikon ja tekstiyhteenvedon "Makula irti/kiinni" seuraa sitä, onko fovea jonkin irtauman sisällä (tai totaaliablaatio). Aiemmin otsikko jäi lisäyshetken arvoon, vaikka takarajaa vedettiin foveen yli. Ilman irtaumaa makulakentän voi asettaa käsin.
@@ -65,7 +79,7 @@ Suunnitelmakerros (`PLAN`): cerclage, segmentti, laser ja kryo. Sen voi piilotta
 
 ## Toteutettu (v0.12)
 
-- Käyttöliittymä yksinkertaistettu työnkuluksi: vasemmalla numeroidut vaiheet **1 Irtauma → 2 Löydökset → 3 Leikkaussuunnitelma**, ylhäällä Kopioi kuva. Repeämät ja kehän muutokset ovat samassa Löydökset-kortissa (ryhmät Repeämät / Muut, `TEARS`, `OTHERS`).
+- Käyttöliittymä yksinkertaistettu työnkuluksi: vasemmalla numeroidut vaiheet **1 Irtauma → 2 Löydökset** (v0.18 alkaen leikkaus on Löydösten ryhmänä), ylhäällä Kopioi kuva. Repeämät ja kehän muutokset ovat samassa Löydökset-kortissa (ryhmät Repeämät / Muut, `TEARS`, `OTHERS`).
 - Piirtotyökalut (Valitse, Kynä, Alue, Teksti, Kumi) ovat vaakapalkkina piirroksen yläpuolella (`#drawBar`). Väripaletti näkyy vain kynällä, alueella, tekstillä tai valitulla vedolla/tekstillä (`updatePalette`).
 - Kellotaulu on suora käsittely: veto lisää irtauman, kun sormi nostetaan, eikä Lisää-painiketta enää ole. Valitun irtauman laajuus ja makula kiinni/irti päivittyvät heti (`dialApply`, `dialTarget`). Ennen lisäystä esikatselu on katkoviivalla. "+ Uusi alue" poistaa valinnan.
 - Valittu kohde -kortti poistettu. Vihjepalkki (`updateHint`) näyttää valitun kohteen nimen, sijainnin ja ohjeen, muuten aktiivisen työkalun ohjeen tai aloitusohjeen. Näytä-kytkimet ovat ⋯-valikossa.
